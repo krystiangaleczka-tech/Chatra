@@ -75,6 +75,8 @@ private const val MaxMediaPages = 25
 private val CarouselPadding = 72.dp
 private val StripHeight = 64.dp
 private val BarHeight = 56.dp
+/** Skala karuzeli na progu zamknięcia: środkowe zdjęcie robi miejsce dla dwóch sąsiednich w całości. */
+private const val DismissScale = 0.72f
 
 @Composable
 fun MediaPreviewScreen(
@@ -211,8 +213,13 @@ fun MediaPreviewScreen(
             val carouselBottom = if (list.size > 1) stripTop - 12.dp else barTop - 12.dp
             val carouselHeight = (carouselBottom - carouselTop).coerceAtLeast(120.dp)
             val pageWidth = maxWidth - CarouselPadding * 2
-            // Powiększenie: zdjęcie na 96% szerokości ekranu, ale nie wyżej niż obszar nad przyciskami.
-            val expandScale = minOf(maxWidth * 0.96f / pageWidth, (barTop - chrome.top(72.dp)) / carouselHeight).coerceAtLeast(1f)
+            // Powiększenie: zdjęcie prawie na całą szerokość ekranu (98%), liczone od jego rzeczywistego kształtu;
+            // pionowe zdjęcie rośnie tylko tyle, ile zmieści się między nagłówkiem a przyciskami.
+            val ratios = remember(list) { mutableStateMapOf<String, Float>() }
+            val ratio = ratios[current.id.value]
+            val imageWidth = if (ratio == null) pageWidth else minOf(pageWidth, carouselHeight * ratio)
+            val imageHeight = if (ratio == null) pageWidth * 0.75f else imageWidth / ratio
+            val expandScale = minOf(maxWidth * 0.98f / imageWidth, (barTop - chrome.top(64.dp) - 8.dp) / imageHeight).coerceAtLeast(1f)
             val centerShift = with(density) { ((chrome.top(72.dp) + barTop) / 2 - (carouselTop + carouselHeight / 2)).toPx() }
             val expand by androidx.compose.animation.core.animateFloatAsState(if (expanded) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 380f), label = "expand")
 
@@ -224,9 +231,13 @@ fun MediaPreviewScreen(
             var exiting by remember { mutableStateOf(false) }
             // Progi w dp (nie w pikselach): na A15 1400 px/s to tylko ok. 530 dp/s, więc szybkie przesunięcie
             // w bok z lekkim zejściem w dół zamykało podgląd. Teraz zamknięcie wymaga wyraźnego ruchu w dół.
-            val threshold = with(density) { 110.dp.toPx() }
+            // Próg z zrzutu właściciela (3.12.2026, 18:27): karuzela zmniejszona do ok. 3/4 i przygaszone przyciski.
+            val threshold = with(density) { 90.dp.toPx() }
             val expandDistance = with(density) { 80.dp.toPx() }
             val minFlingDistance = with(density) { 48.dp.toPx() }
+            // Z powiększenia wychodzi się lekkim ruchem w dół (bez oporu, krótka droga).
+            val expandedExit = with(density) { 28.dp.toPx() }
+            val expandedFling = with(density) { 16.dp.toPx() }
             val flingVelocity = with(density) { 1600.dp.toPx() }
             val activation = with(density) { 22.dp.toPx() }
             val exclusionBand = with(density) { 200.dp.toPx() }
@@ -245,7 +256,8 @@ fun MediaPreviewScreen(
                 val verticalFling = kotlin.math.abs(vy) > flingVelocity && kotlin.math.abs(vy) > kotlin.math.abs(vx) * 1.3f
                 val sideways = kotlin.math.abs(dx) > kotlin.math.abs(dragY) * 1.6f
                 val up = !sideways && (dragY < -expandDistance || (verticalFling && vy < 0 && dragY < -minFlingDistance))
-                val down = !sideways && (dragY > threshold || (verticalFling && vy > 0 && dragY > minFlingDistance))
+                val down = !sideways && if (expanded) dragY > expandedExit || (vy > flingVelocity * 0.5f && dragY > expandedFling)
+                    else dragY > threshold || (verticalFling && vy > 0 && dragY > minFlingDistance)
                 val back = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.85f, stiffness = 380f)
                 when {
                     up && !expanded -> { expanded = true; animateDrag(0f, back) }
@@ -267,11 +279,14 @@ fun MediaPreviewScreen(
                     else -> expanded = true
                 }
             }
-            val dismissProgress = { (dragY / (threshold * 3)).coerceIn(0f, 1f) * (1f - expand) }
-            val chromeAlpha = { if (exiting) 0f else 1f - dismissProgress() * 1.4f }
+            // Postęp ściągania osiąga 1 dokładnie na progu zamknięcia: wtedy widać całe sąsiednie zdjęcia i telefon wibruje.
+            val dismissProgress = { (dragY / threshold).coerceIn(0f, 1f) * (1f - expand) }
+            val chromeAlpha = { if (exiting) 0f else 1f - dismissProgress() * 0.55f }
+            val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+            var armed by remember { mutableStateOf(false) }
 
             Carousel(
-                pager, list, carouselTop, maxHeight - carouselBottom, expanded,
+                pager, list, carouselTop, maxHeight - carouselBottom, dismissProgress,
                 pageTransform = { page ->
                     if (page == pager.currentPage) {
                         val scale = lerp(1f, expandScale, expand)
@@ -289,8 +304,8 @@ fun MediaPreviewScreen(
                     }
                     .graphicsLayer {
                         // Cała karuzela idzie za palcem: także sąsiednie zdjęcia w trakcie przewijania w bok.
-                        val shrink = 1f - dismissProgress() * 0.22f
-                        translationY = dragY * (if (expanded) 0.4f else 0.75f)
+                        val shrink = lerp(1f, DismissScale, dismissProgress())
+                        translationY = dragY * (if (expanded) 0.8f else 0.45f)
                         scaleX = shrink; scaleY = shrink
                         alpha = if (exiting) (1f - dragY / (screenHeight * 0.6f)).coerceIn(0f, 1f) else 1f
                     }
@@ -323,9 +338,17 @@ fun MediaPreviewScreen(
                                 if (!moved && (kotlin.math.abs(dx) > touchSlop || kotlin.math.abs(dy) > touchSlop)) moved = true
                                 // Pion włącza się dopiero przy wyraźnym ruchu w górę lub w dół (22 dp i kąt ponad ok. 35°);
                                 // potem zdjęcie dalej idzie za palcem także przy jednoczesnym przesuwaniu w bok.
-                                if (!vertical && kotlin.math.abs(dy) > activation && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 0.7f) { vertical = true; startY = dy - dragY }
+                                if (!vertical && kotlin.math.abs(dy) > (if (expanded) touchSlop else activation) && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 0.7f) { vertical = true; startY = (if (dy > 0) touchSlop else -touchSlop) - dragY }
                                 if (!horizontal && !expanded && kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) >= kotlin.math.abs(dy) * 0.6f) { horizontal = true; startX = dx }
-                                if (vertical && !exiting) dragY = (dy - startY).let { if (expanded && it < 0f) it * 0.35f else it }
+                                if (vertical && !exiting) {
+                                    dragY = (dy - startY).let { if (expanded && it < 0f) it * 0.25f else it }
+                                    // Wibracja w chwili, gdy puszczenie palca zamknie podgląd (i gdy próg zostanie cofnięty).
+                                    val nowArmed = !expanded && dragY > threshold
+                                    if (nowArmed != armed) {
+                                        armed = nowArmed
+                                        if (nowArmed) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.GestureThresholdActivate)
+                                    }
+                                }
                                 if (horizontal && !exiting) {
                                     // Brzegi listy stawiają lekki opór; poza tym zdjęcie idzie dokładnie za palcem.
                                     val limitBack = if (startPage > 0) pageSize else pageSize * 0.15f
@@ -366,6 +389,7 @@ fun MediaPreviewScreen(
                             CustomAccessibilityAction("Zamknij podgląd") { onBack(); true },
                         )
                     },
+                onRatio = { id, value -> ratios[id] = value },
             ) { error = it }
 
             // Nagłówek: powrót po lewej, licznik dokładnie na środku ekranu.
@@ -436,40 +460,67 @@ private fun CapsuleAction(icon: app.chatra.core.designsystem.icon.ChatraIcon, la
 /** Cover Flow: bieżące zdjęcie płasko na środku, po jednym sąsiednim z każdej strony odwróconym w głąb. */
 @Composable
 private fun Carousel(
-    pager: PagerState, list: List<GalleryItem>, top: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp, expanded: Boolean,
-    pageTransform: androidx.compose.ui.graphics.GraphicsLayerScope.(Int) -> Unit, modifier: Modifier, onError: (String) -> Unit,
+    pager: PagerState, list: List<GalleryItem>, top: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp, dismiss: () -> Float,
+    pageTransform: androidx.compose.ui.graphics.GraphicsLayerScope.(Int) -> Unit, modifier: Modifier,
+    onRatio: (String, Float) -> Unit = { _, _ -> }, onError: (String) -> Unit,
 ) {
-    HorizontalPager(
-        pager, modifier.fillMaxSize().padding(top = top, bottom = bottom),
-        contentPadding = PaddingValues(horizontal = CarouselPadding), beyondViewportPageCount = 1, userScrollEnabled = false,
-        key = { list[it].id.value },
-    ) { page ->
-        val item = list[page]
-        Box(
-            Modifier.fillMaxSize()
-                .zIndex(-(pager.currentPage - page).absoluteValue.toFloat())
-                .graphicsLayer {
-                    val signed = pager.currentPage - page + pager.currentPageOffsetFraction
-                    val offset = signed.absoluteValue.coerceIn(0f, 1f)
-                    val scale = lerp(1f, 0.8f, offset)
-                    scaleX = scale; scaleY = scale
-                    rotationY = 42f * signed.coerceIn(-1f, 1f)
-                    cameraDistance = 14f * density
-                    translationX = size.width * 0.22f * signed.coerceIn(-1f, 1f)
-                    alpha = lerp(1f, 0.72f, offset)
-                    renderEffect = if (offset > 0.02f) BlurEffect(8f * density * offset, 8f * density * offset, TileMode.Decal) else null
-                    pageTransform(page)
-                }
-                .semantics { contentDescription = "${if (item.mime.startsWith("video/")) "Film" else "Zdjęcie"} ${page + 1} z ${list.size}" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Page(item, isCurrent = page == pager.currentPage, onError = onError)
+    // Pager jest szerszy niż ekran (po pół ekranu z każdej strony), bo przycina strony do własnych granic.
+    // Przy ściąganiu w dół cała karuzela maleje i bez tego zapasu boczne zdjęcia byłyby ucięte.
+    BoxWithConstraints(modifier.fillMaxSize().padding(top = top, bottom = bottom), contentAlignment = Alignment.Center) {
+        val extra = maxWidth / 2
+        val screenWidth = constraints.maxWidth.toFloat()
+        // Odstępy w pikselach liczone tutaj: w graphicsLayer gęstość bywa 1, więc dp wychodziły za małe.
+        val unfoldGap = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
+        val unfoldMargin = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.toPx() }
+        HorizontalPager(
+            pager, Modifier.requiredWidth(maxWidth + extra * 2).fillMaxHeight(),
+            contentPadding = PaddingValues(horizontal = CarouselPadding + extra), beyondViewportPageCount = 1, userScrollEnabled = false,
+            key = { list[it].id.value },
+        ) { page ->
+            val item = list[page]
+            val far = (pager.currentPage - page).absoluteValue > 1
+            Box(
+                Modifier.fillMaxSize()
+                    .zIndex(-(pager.currentPage - page).absoluteValue.toFloat())
+                    .graphicsLayer {
+                        val signed = pager.currentPage - page + pager.currentPageOffsetFraction
+                        val offset = signed.absoluteValue.coerceIn(0f, 1f)
+                        // Ściąganie w dół (p → 1) rozkłada sąsiednie zdjęcia płasko i ostro, w całości na ekranie.
+                        val p = dismiss()
+                        // Układ na progu liczony od ekranu: środkowe zdjęcie w skali DismissScale, obok z odstępem
+                        // po jednym sąsiednim tak dużym, żeby zmieściło się w całości z marginesem od krawędzi.
+                        val pageWidth = size.width
+                        val gap = unfoldGap
+                        val margin = unfoldMargin
+                        // Rozmiar sąsiednich zdjęć liczony z bieżącej skali karuzeli, więc w żadnej chwili nie wychodzą
+                        // poza ekran; rozkładają się szybko (pełne już w połowie drogi do progu).
+                        val now = lerp(1f, DismissScale, p)
+                        val fit = ((screenWidth / 2f - margin - gap - now * pageWidth / 2f) / (now * pageWidth)).coerceIn(0.2f, 0.8f)
+                        val unfolded = pageWidth - (pageWidth / 2f + gap / now + fit * pageWidth / 2f)
+                        val e = androidx.compose.animation.core.FastOutSlowInEasing.transform((p / 0.5f).coerceIn(0f, 1f))
+                        val scale = lerp(1f, lerp(0.8f, fit, e), offset)
+                        scaleX = scale; scaleY = scale
+                        rotationY = 42f * signed.coerceIn(-1f, 1f) * (1f - e)
+                        cameraDistance = 14f * density
+                        translationX = lerp(pageWidth * 0.22f, unfolded, e) * signed.coerceIn(-1f, 1f)
+                        alpha = if (signed.absoluteValue > 1.5f) 0f else lerp(1f, lerp(0.72f, 0.95f, e), offset)
+                        val blur = 8f * density * offset * (1f - e)
+                        renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
+                        pageTransform(page)
+                    }
+                    .then(if (far) Modifier.clearAndSetSemantics {} else Modifier.semantics {
+                        contentDescription = "${if (item.mime.startsWith("video/")) "Film" else "Zdjęcie"} ${page + 1} z ${list.size}"
+                    }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Page(item, isCurrent = page == pager.currentPage, onError = onError) { ratio -> onRatio(item.id.value, ratio) }
+            }
         }
     }
 }
 
 @Composable
-private fun Page(item: GalleryItem, isCurrent: Boolean, onError: (String) -> Unit) {
+private fun Page(item: GalleryItem, isCurrent: Boolean, onError: (String) -> Unit, onRatio: (Float) -> Unit = {}) {
     val shape = RoundedCornerShape(18.dp)
     when {
         item.availability != GalleryAvailability.Available -> GlassSurface(GlassStyles.Card, shape, Modifier.fillMaxWidth().aspectRatio(0.8f)) {
@@ -496,6 +547,7 @@ private fun Page(item: GalleryItem, isCurrent: Boolean, onError: (String) -> Uni
                 BasicText("Wczytywanie…", style = chatraText(14f, color = Color.White.copy(alpha = 0.8f)))
             } else {
                 val ratio = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+                LaunchedEffect(ratio) { onRatio(ratio) }
                 Image(bitmap, item.label,
                     Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 0.75f).shadow(12.dp, shape, clip = false).clip(shape),
                     contentScale = ContentScale.Fit)
