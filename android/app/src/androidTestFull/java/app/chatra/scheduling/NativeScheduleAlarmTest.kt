@@ -69,4 +69,32 @@ class NativeScheduleAlarmTest {
             assertTrue(container().schedules.delete(ScheduleId(id),row.version))
         } finally {db.close()}
     }
+    @Test fun prepareScheduleForForceStop() = runBlocking<Unit> {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("avdForceStopPrepare") == "true")
+        val c = container()
+        assumeTrue(c.exactAlarms.canScheduleExact())
+        val at = Instant.now().plusSeconds(70)
+        val zone = ZoneId.systemDefault()
+        val id = c.schedules.schedule(draft("Force stop AVD QA"), at, at.atZone(zone).toLocalDateTime(), zone, LatenessPolicy.Ask)
+        prefs.edit().putString("forceStopId", id.value).putLong("forceStopInstant", at.toEpochMilli()).commit()
+    }
+    @Test fun inspectForceStopRecoveryAndCancel() = runBlocking<Unit> {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("avdForceStopInspect") == "true")
+        assumeTrue(Build.HARDWARE in listOf("ranchu", "goldfish"))
+        assertTrue(System.currentTimeMillis() > prefs.getLong("forceStopInstant", Long.MAX_VALUE))
+        val id = requireNotNull(prefs.getString("forceStopId", null))
+        val db = ChatraDatabase.open(context)
+        try {
+            val row = requireNotNull(db.schedules().row(id))
+            assertTrue(db.dao().attempts(row.operationId).isEmpty())
+            val c = container()
+            withTimeout(10_000) {
+                while (db.dao().operation(row.operationId)!!.state == "SCHEDULED") delay(100)
+            }
+            delay(1_000)
+            assertEquals("MISSED_NEEDS_DECISION", db.dao().operation(row.operationId)!!.state)
+            assertTrue(db.dao().attempts(row.operationId).isEmpty())
+            assertTrue(c.schedules.delete(ScheduleId(id), db.schedules().row(id)!!.version))
+        } finally { db.close() }
+    }
 }

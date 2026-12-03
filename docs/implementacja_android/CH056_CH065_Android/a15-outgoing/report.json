@@ -1,0 +1,47 @@
+{
+  "task": "CH056",
+  "package": "app.chatra.qa",
+  "cases": [
+    {
+      "case": "short",
+      "senderPassed": true,
+      "receiverPassed": null,
+      "payloadSha256": "dd8e98991a6f89cb612c3347773d14a8c8ac61a798c65cf95f4cd405b8970ecc",
+      "requiresDeliveryReport": true
+    },
+    {
+      "case": "unicode",
+      "senderPassed": true,
+      "receiverPassed": null,
+      "payloadSha256": "467705573d927297fb7397751f91c266fb2a0d9c4fc72ff81d6b6e1bc935e384",
+      "requiresDeliveryReport": true
+    },
+    {
+      "case": "long",
+      "senderPassed": true,
+      "receiverPassed": null,
+      "payloadSha256": "d53d84cf721a7febe9f7188c4700596b830ebf129ae5a60e02bc1d2d3f96dc3e",
+      "requiresDeliveryReport": true
+    },
+    {
+      "case": "schedule",
+      "senderPassed": true,
+      "receiverPassed": null,
+      "payloadSha256": "0527e0ab5de495cea247c9dd745a0de78660c22e776045a86549f12a2959cba6",
+      "requiresDeliveryReport": false
+    },
+    {
+      "case": "mms",
+      "senderPassed": false,
+      "receiverPassed": null,
+      "payloadSha256": null,
+      "requiresDeliveryReport": false
+    }
+  ],
+  "rolesRestored": {
+    "2fb3efa46737e0e0b07465bf7fb7af45e16f5a4c7aa4d138d1b72bee23b3b5ab": true
+  },
+  "recipientProvidedByOperator": true,
+  "receiverVerificationRequested": false,
+  "passed": false
+}

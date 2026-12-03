@@ -1,0 +1,21 @@
+{
+  "startedAtUtc": "2026-11-14T01:31:55.113859+00:00",
+  "stages": [
+    "reference",
+    "comparison",
+    "responsive",
+    "render-performance"
+  ],
+  "restorationErrors": [],
+  "notificationSettingsRestored": true,
+  "screenSettingsRestored": {
+    "global/stay_on_while_plugged_in": true,
+    "system/screen_off_timeout": true
+  },
+  "nightMode": "Night mode: custom_schedule",
+  "nightCustomType": "0",
+  "fontScale": "1.0",
+  "size": "Physical size: 1080x2340",
+  "density": "Physical density: 450\nOverride density: 420",
+  "finishedAtUtc": "2026-11-14T01:50:07.439039+00:00"
+}

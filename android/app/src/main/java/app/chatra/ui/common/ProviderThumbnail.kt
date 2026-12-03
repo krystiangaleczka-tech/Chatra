@@ -24,9 +24,10 @@ import kotlinx.coroutines.withContext
 fun ProviderThumbnail(attachment: AttachmentSummary, height: Dp = 140.dp, showLabel: Boolean = true) {
     val context = LocalContext.current
     val container = LocalContainer.current
+    var complete by remember(attachment.id, attachment.contentUri) { mutableStateOf(false) }
     val bitmap by produceState<ImageBitmap?>(null, attachment.contentUri) {
-        val uri = attachment.contentUri ?: return@produceState
-        if (!attachment.mimeType.startsWith("image/")) return@produceState
+        val uri = attachment.contentUri ?: run { complete = true; return@produceState }
+        if (!attachment.mimeType.startsWith("image/")) { complete = true; return@produceState }
         value = withContext(Dispatchers.IO) {
             if (!container.isDemo && !container.smsRole.isHeld()) return@withContext null
             runCatching { ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, Uri.parse(uri))) { decoder, info, _ ->
@@ -35,9 +36,18 @@ fun ProviderThumbnail(attachment: AttachmentSummary, height: Dp = 140.dp, showLa
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }.asImageBitmap() }.getOrNull()
         }
+        complete = true
     }
     Column(Modifier.widthIn(max = 270.dp)) {
         bitmap?.let { Image(it, attachment.label, Modifier.fillMaxWidth().height(height), contentScale = ContentScale.Fit) }
+        if (bitmap == null) Box(Modifier.fillMaxWidth().height(height), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            BasicText(when {
+                attachment.mimeType.startsWith("video/") -> "Film"
+                !attachment.mimeType.startsWith("image/") -> "Plik"
+                complete -> "Miniatura niedostępna"
+                else -> "Wczytywanie…"
+            }, style = ChatraType.Preview)
+        }
         if (showLabel) BasicText(attachment.label, style = ChatraType.Preview)
     }
 }

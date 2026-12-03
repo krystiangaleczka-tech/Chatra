@@ -4,6 +4,9 @@ import app.chatra.core.database.*
 import app.chatra.core.model.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.*
 import java.time.Instant
 import org.json.JSONArray
@@ -55,7 +58,7 @@ internal class HdHistory(
         if (!allowed()) emptyList() else {
             val hd = all.filter { it.conversationId == id.value }.map { row ->
                 val files = JSONArray(row.manifest)
-                val local = HdMailbox.ids(row.localFiles).mapNotNull { media.get(it) }
+                val local = HdMailbox.ids(row.localFiles).mapNotNull { media.preview(it) }
                 Message(MessageRef.Hd(row.id), id, if (row.incoming) Direction.Incoming else Direction.Outgoing,
                     Address(row.sender), "", Instant.ofEpochMilli(row.createdAt), row.read,
                     status = if (!row.incoming) DeliveryStatus.Sent else DeliveryStatus.None,
@@ -76,34 +79,91 @@ internal class HdHistory(
     override suspend fun markAllRead() { base.markAllRead(); db.hd().all().map { it.conversationId }.distinct().forEach { db.hd().read(it) } }
 }
 
-/** The same local file ID always points back to its HD message. Hidden sources cannot be opened. */
-internal class HdGallery(private val base: MediaGallery, private val db: ChatraDatabase,
-    private val media: AttachmentStore, private val allowed: () -> Boolean) : MediaGallery {
-    private suspend fun items(conversation: ConversationId?, kind: MediaKind): List<GalleryItem> =
-        if (!allowed()) emptyList() else db.hd().visible().first().filter { conversation == null || it.conversationId == conversation.value }
-            .sortedByDescending { it.createdAt }.flatMap { row -> HdMailbox.ids(row.localFiles).mapNotNull { id -> media.get(id)?.let { file ->
-                if (kind == MediaKind.Images && !file.mime.startsWith("image/") || kind == MediaKind.Videos && !file.mime.startsWith("video/")) null
-                else GalleryItem(id, MessageRef.Hd(row.id), file.mime, file.uri, "Załącznik HD", Transport.HD)
-            } } }.distinctBy { it.id }
+/** Local IDs retain their source after download. Manifest positions also expose pending files. */
+internal class HdGallery(
+    private val base: MediaGallery,
+    private val db: ChatraDatabase,
+    private val media: AttachmentStore,
+    private val allowed: () -> Boolean,
+) : MediaGallery {
+    override val changes = merge(base.changes, db.invalidationTracker.createFlow("HdRecord", "TrashHdRef").map { Unit })
 
-    override suspend fun page(conversation: ConversationId, kind: MediaKind, before: Long?, limit: Int): GalleryPage {
-        require(limit in 1..200)
-        if (!allowed()) return GalleryPage(emptyList(), 0, null)
+    private suspend fun items(conversation: ConversationId?, kind: MediaKind): List<GalleryItem> {
+        if (!allowed() || kind == MediaKind.Links) return emptyList()
+        val rows = if (conversation == null) db.hd().visible().first() else db.hd().snapshot(conversation.value)
+        return rows.sortedWith(compareByDescending<HdRecord> { it.createdAt }.thenBy { it.id }).flatMap { row ->
+            val manifest = JSONArray(row.manifest)
+            val local = HdMailbox.ids(row.localFiles)
+            List(manifest.length()) { position ->
+                val spec = manifest.getJSONObject(position)
+                val mime = spec.getString("mime")
+                val id = local.getOrNull(position)
+                val availability = when {
+                    id != null -> GalleryAvailability.Available
+                    row.state in setOf("EXPIRED", "LOCAL") -> GalleryAvailability.Expired
+                    row.state == "FAILED" -> GalleryAvailability.Failed
+                    row.state == "AUTH" -> GalleryAvailability.Authorization
+                    else -> GalleryAvailability.Pending
+                }
+                GalleryItem(id ?: AttachmentId("hd-file:${row.id}:$position"), MessageRef.Hd(row.id), mime, "",
+                    "Plik HD ${position + 1}", Transport.HD, availability)
+            }.filter { kind.accepts(it.mime) }
+        }.distinctBy { it.id }
+    }
+
+    private suspend fun resolve(item: GalleryItem): GalleryItem {
+        if (item.availability != GalleryAvailability.Available) return item
+        val file = media.preview(item.id) ?: return item.copy(availability = GalleryAvailability.Missing)
+        return item.copy(uri = file.uri, mime = file.mime)
+    }
+
+    private fun lookup(items: List<GalleryItem>, id: AttachmentId): GalleryItem? {
+        items.firstOrNull { it.id == id }?.let { return it }
+        val parts = id.value.split(':')
+        if (parts.size != 3 || parts[0] != "hd-file") return null
+        val position = parts[2].toIntOrNull()?.takeIf { it >= 0 } ?: return null
+        return items.filter { it.source == MessageRef.Hd(parts[1]) }.getOrNull(position)
+    }
+
+    override suspend fun page(conversation: ConversationId, kind: MediaKind, before: Long?, limit: Int): GalleryPage = withContext(Dispatchers.IO) {
+        require(limit in 1..100)
+        if (!allowed()) return@withContext GalleryPage(emptyList(), 0, null)
         val hd = items(conversation, kind)
-        val offset = (before ?: 0).coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val hdPage = hd.drop(offset).take(limit)
+        val offset = (before ?: 0).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        val hdPage = hd.drop(offset).take(limit).map { resolve(it) }
         val providerOffset = (offset - hd.size).coerceAtLeast(0)
         var cursor: Long? = null
         var skipped = 0
-        var page = base.page(conversation, kind, cursor, 200)
+        var page = base.page(conversation, kind, cursor, 100)
         while (skipped + page.items.size <= providerOffset && page.nextBefore != null) {
-            skipped += page.items.size; cursor = page.nextBefore
-            page = base.page(conversation, kind, cursor, 200)
+            currentCoroutineContext().ensureActive()
+            skipped += page.items.size
+            cursor = page.nextBefore
+            page = base.page(conversation, kind, cursor, 100)
         }
         val provider = page.items.drop((providerOffset - skipped).coerceAtLeast(0)).take(limit - hdPage.size)
         val result = hdPage + provider
         val total = hd.size + page.total
-        return GalleryPage(result, total, (offset + result.size).toLong().takeIf { it < total && result.isNotEmpty() })
+        GalleryPage(result, total, (offset + result.size).toLong().takeIf { it < total && result.isNotEmpty() })
     }
-    override suspend fun readable(id: AttachmentId): GalleryItem? = if (!allowed()) null else items(null, MediaKind.All).firstOrNull { it.id == id } ?: base.readable(id)
+
+    override suspend fun find(conversation: ConversationId, id: AttachmentId): GalleryItem? = withContext(Dispatchers.IO) {
+        if (!allowed()) return@withContext null
+        lookup(items(conversation, MediaKind.All), id)?.let { return@withContext resolve(it) }
+        base.find(conversation, id)
+    }
+
+    override suspend fun readable(id: AttachmentId): GalleryItem? = withContext(Dispatchers.IO) {
+        if (!allowed()) return@withContext null
+        val item = lookup(items(null, MediaKind.All), id)
+        if (item == null) base.readable(id)
+        else if (item.availability != GalleryAvailability.Available) null
+        else media.get(item.id)?.let { item.copy(uri = it.uri, mime = it.mime) }
+    }
+
+    override suspend fun album(conversation: ConversationId, source: MessageRef): List<GalleryItem> = withContext(Dispatchers.IO) {
+        if (!allowed()) return@withContext emptyList()
+        if (source is MessageRef.Hd) items(conversation, MediaKind.All).filter { it.source == source }.map { resolve(it) }
+        else base.album(conversation, source)
+    }
 }

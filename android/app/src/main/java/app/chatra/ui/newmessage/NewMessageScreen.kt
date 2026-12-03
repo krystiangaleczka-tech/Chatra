@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,18 +38,27 @@ import app.chatra.platform.AccessFeature
 @Composable
 fun NewMessageScreen(model: NewMessageViewModel, onCancel: () -> Unit, onSent: (ConversationId) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
+    var editorText by remember(model) { mutableStateOf(state.text) }
+    var recipientInput by remember(model) { mutableStateOf(state.input) }
+    LaunchedEffect(model, state.text, state.input) {
+        if (state.text == model.currentText) editorText = state.text
+        if (state.input == model.currentRecipientInput) recipientInput = state.input
+    }
     val chrome = LocalChrome.current
+    val density = LocalDensity.current
+    val largeFont = density.fontScale > 1.15f
+    var composerHeight by remember { mutableIntStateOf(0) }
     val keyboard = LocalSoftwareKeyboardController.current
     val savedDrafts by model.drafts.collectAsStateWithLifecycle()
     var draftPicker by remember { mutableStateOf(false) }
     var simPicker by remember { mutableStateOf(false) }
     ChatraScreen(Backgrounds.NewMessage, floating = {
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = chrome.bottom(26.dp)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                GlassSurface(GlassStyles.SimChip, RoundedCornerShape(16.dp), Modifier.height(34.dp).semantics { role = Role.Button; contentDescription = "Wybierz kartę SIM" }.pressable({ simPicker = true })) {
-                    Row(Modifier.fillMaxHeight().padding(start = 8.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().onSizeChanged { composerHeight = it.height }.padding(start = 12.dp, end = 12.dp, bottom = chrome.bottom(26.dp)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                GlassSurface(GlassStyles.SimChip, RoundedCornerShape(16.dp), Modifier.heightIn(min = 34.dp).semantics { role = Role.Button; contentDescription = "Wybierz kartę SIM" }.pressable({ simPicker = true })) {
+                    Row(Modifier.heightIn(min = 34.dp).padding(start = 8.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(ChatraIcons.Sim, 16.dp, ChatraColors.TextPrimary)
-                        BasicText((state.sim as? SimChoice.Ready)?.sim?.label ?: if (state.sim is SimChoice.NoSim) "Brak karty SIM" else "Wybierz SIM", style = chatraText(13f, 600))
+                        BasicText((state.sim as? SimChoice.Ready)?.sim?.label ?: if (state.sim is SimChoice.NoSim) "Brak karty SIM" else "Wybierz SIM", Modifier.weight(1f, fill = false), style = chatraText(13f, 600))
                         Icon(ChatraIcons.ChevronDown, 14.dp, ChatraColors.TextPrimary)
                     }
                 }
@@ -58,29 +69,38 @@ fun NewMessageScreen(model: NewMessageViewModel, onCancel: () -> Unit, onSent: (
             }
             GlassSurface(GlassStyles.Input.copy(from = ChatraColors.white(.88f), to = ChatraColors.white(.62f)), RoundedCornerShape(24.dp), Modifier.fillMaxWidth(), shadows = listOf(Shadows.Control)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BasicTextField(state.text, model::text, Modifier.weight(1f).heightIn(max = 120.dp).semantics { contentDescription = "Treść wiadomości" }, readOnly = state.busy, textStyle = chatraText(16f), maxLines = 5, decorationBox = { field -> Box { if (state.text.isEmpty()) BasicText("Wiadomość SMS", style = chatraText(16f, color = ChatraColors.TextSecondary)); field() } })
+                    BasicTextField(editorText, { model.text(it); editorText = model.currentText }, Modifier.weight(1f).heightIn(max = 120.dp).semantics { contentDescription = "Treść wiadomości" }, readOnly = state.busy, textStyle = chatraText(16f), maxLines = 5, decorationBox = { field -> Box { if (editorText.isEmpty()) BasicText("Wiadomość SMS", style = chatraText(16f, color = ChatraColors.TextSecondary)); field() } })
                     Box(Modifier.size(40.dp).clip(CircleShape).background(if (state.canSend) ChatraColors.Accent else ChatraColors.ink(.12f)).semantics { role = Role.Button; contentDescription = "Wyślij"; if (!state.canSend) disabled() }.pressable({ keyboard?.hide(); model.send(onSent) }, state.canSend), contentAlignment = Alignment.Center) { Icon(ChatraIcons.ArrowUp, 20.dp, if (state.canSend) Color.White else ChatraColors.TextSecondary, 2.4f) }
                 }
             }
         }
     }) {
-        Column(Modifier.fillMaxSize().padding(bottom = chrome.bottom(26.dp) + 120.dp).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = chrome.top(20.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val bottom = if (LocalContainer.current.referenceFrame) chrome.bottom(26.dp) + 120.dp else with(density) { composerHeight.toDp() } + 12.dp
+        Column(Modifier.fillMaxSize().padding(bottom = bottom).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = chrome.top(20.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetHandle()
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                TextAction("Anuluj", { keyboard?.hide(); model.leave(onCancel) }, Modifier.width(70.dp))
+            if (largeFont) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextAction("Anuluj", { keyboard?.hide(); model.leave(onCancel) })
+                    if (!LocalContainer.current.isDemo) TextAction("Szkice", { draftPicker = true }, enabled = !state.busy)
+                }
                 BasicText("Nowa wiadomość", Modifier.semantics { heading() }, style = chatraText(17f, 700))
-                if (!LocalContainer.current.isDemo) TextAction("Szkice", { draftPicker = true }, Modifier.width(70.dp), enabled = !state.busy) else Spacer(Modifier.width(70.dp))
+            } else {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextAction("Anuluj", { keyboard?.hide(); model.leave(onCancel) }, Modifier.width(70.dp))
+                    BasicText("Nowa wiadomość", Modifier.semantics { heading() }, style = chatraText(17f, 700))
+                    if (!LocalContainer.current.isDemo) TextAction("Szkice", { draftPicker = true }, Modifier.width(70.dp), enabled = !state.busy) else Spacer(Modifier.width(70.dp))
+                }
             }
             GlassSurface(GlassStyles.Input.copy(from = ChatraColors.white(.88f), to = ChatraColors.white(.62f)), RoundedCornerShape(22.dp), Modifier.fillMaxWidth(), shadows = listOf(Shadows.Search)) {
                 FlowRow(Modifier.padding(start = 14.dp + cssBorder(), end = 10.dp + cssBorder(), top = 8.dp + cssBorder(), bottom = 8.dp + cssBorder()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     BasicText("Do:", Modifier.padding(end = 2.dp), style = chatraText(16f, color = ChatraColors.TextSecondary))
                     state.recipients.forEachIndexed { i, p ->
-                        Row(Modifier.widthIn(max = 300.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(ChatraColors.Accent.copy(alpha = .12f)).padding(start = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(Modifier.widthIn(max = 300.dp).heightIn(min = 30.dp).clip(RoundedCornerShape(15.dp)).background(ChatraColors.Accent.copy(alpha = .12f)).padding(start = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             BasicText(p.label, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = chatraText(15f, 600, color = ChatraColors.Link))
                             Box(Modifier.size(24.dp).semantics { role = Role.Button; contentDescription = "Usuń: ${p.label}" }.pressable({ model.remove(i) }), contentAlignment = Alignment.Center) { Icon(ChatraIcons.Close, 12.dp, ChatraColors.Link, 2.4f) }
                         }
                     }
-                    BasicTextField(state.input, model::input, Modifier.widthIn(min = 100.dp).weight(1f).heightIn(min = 30.dp).semantics { contentDescription = "Dodaj odbiorcę" }, readOnly = state.busy, singleLine = true, textStyle = chatraText(16f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { model.addInput() }), decorationBox = { field -> Box(contentAlignment = Alignment.CenterStart) { if (state.input.isEmpty()) BasicText("Imię lub numer", style = chatraText(16f, color = ChatraColors.TextSecondary)); field() } })
+                    BasicTextField(recipientInput, { model.input(it); recipientInput = model.currentRecipientInput }, Modifier.widthIn(min = 100.dp).weight(1f).heightIn(min = 30.dp).semantics { contentDescription = "Dodaj odbiorcę" }, readOnly = state.busy, singleLine = true, textStyle = chatraText(16f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { model.addInput() }), decorationBox = { field -> Box(contentAlignment = Alignment.CenterStart) { if (recipientInput.isEmpty()) BasicText("Imię lub numer", style = chatraText(16f, color = ChatraColors.TextSecondary)); field() } })
                 }
             }
             if (state.input.isNotBlank()) TextAction("Dodaj numer", model::addInput)

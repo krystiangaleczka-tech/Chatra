@@ -1,0 +1,15 @@
+{
+  "manualResult": "not_confirmed_connection_lost",
+  "restorationPending": false,
+  "startedRestorationAtUtc": "2026-11-14T07:02:02.876498+00:00",
+  "roleRestored": true,
+  "permissionsRestored": true,
+  "settingsRestored": {
+    "secure/enabled_accessibility_services": true,
+    "secure/accessibility_enabled": true,
+    "secure/touch_exploration_enabled": true,
+    "system/screen_off_timeout": true,
+    "global/heads_up_notifications_enabled": true
+  },
+  "restoredAtUtc": "2026-11-14T10:46:46.588301+00:00"
+}

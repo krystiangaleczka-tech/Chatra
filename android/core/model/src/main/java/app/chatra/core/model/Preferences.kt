@@ -48,6 +48,12 @@ data class Template(val id: TemplateId, val title: String, val body: String, val
 data class BlockRule(val address: Address, val systemWide: Boolean, val createdAtMillis: Long)
 
 /** Null fields inherit global values. Global accessibility cannot be weakened by a thread. */
+enum class ConversationBackground { Neutral, Blue, Rose, Photo }
+enum class ConversationAccent(val argb: Long) {
+    Blue(0xFF075ACC), Plum(0xFF7340A2), Forest(0xFF176B4A), Rust(0xFF9C411C),
+}
+enum class BubbleStyle { Rounded, SoftSquare }
+
 data class AppearanceOverride(
     val composition: Composition? = null,
     val mode: ThemeMode? = null,
@@ -55,6 +61,10 @@ data class AppearanceOverride(
     val textStep: Int? = null,
     val reduceTransparency: Boolean = false,
     val increaseContrast: Boolean = false,
+    val background: ConversationBackground? = null,
+    val backgroundPhoto: AttachmentId? = null,
+    val accent: ConversationAccent? = null,
+    val bubbles: BubbleStyle? = null,
 )
 fun resolveAppearance(global: AppearancePrefs, thread: AppearanceOverride?, proAllowed: Boolean = true): AppearancePrefs {
     val base = global.withProAccess(proAllowed)

@@ -1,5 +1,7 @@
 # Chatra HD i weryfikacja Pro
 
+**Wdrożenie produkcyjne: [Cloudflare Workers](worker/README.md)** (plan Free, ten sam kontrakt HTTP; 14 testów kontraktu w `test_worker_contract.py`). Poniższy pilot FastAPI pozostaje implementacją referencyjną i środowiskiem testów.
+
 Backend pilota CH045–CH054. Python 3.12 z SQLite 3.35 lub nowszym. [ADR](../docs/implementacja_android/adr/ADR-002_Chatra_HD.md) i [uzupełnienie dostarczania](../docs/implementacja_android/adr/ADR-003_Dostarczenie_HD_i_linki.md) określają dane, limity i wdrożenie. [OpenAPI](openapi.json) obejmuje upload, skrzynkę zdarzeń, pobieranie, receipt i linki. Bez zewnętrznej konfiguracji kod nie uruchamia publicznego pilota ani płatności.
 
 ## Uruchomienie

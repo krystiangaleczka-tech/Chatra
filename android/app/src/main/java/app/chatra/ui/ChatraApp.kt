@@ -65,6 +65,7 @@ import app.chatra.core.model.ObservableSmsRoleGate
 import app.chatra.platform.ActivityPlatform
 import app.chatra.ui.common.ChoiceDialog
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
@@ -78,7 +79,15 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
     val overridesFlow = remember(container) { container.conversationAppearance?.value ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap()) }
     val overrides by overridesFlow.collectAsStateWithLifecycle()
     val pro = container.billing?.state?.collectAsStateWithLifecycle()?.value?.entitled == true
-    val threadAppearance = (navigator.screen as? Route.Conversation)?.id?.let { overrides[it.value] }
+    val threadId = when (val screen = navigator.screen) {
+        is Route.Conversation -> screen.id
+        is Route.ConversationDetails -> screen.id
+        is Route.ThreadAppearance -> screen.id
+        is Route.Gallery -> screen.id
+        is Route.MediaPreview -> screen.id
+        else -> null
+    }
+    val threadAppearance = threadId?.let { overrides[it.value] }
     val appearance = app.chatra.core.model.resolveAppearance(globalAppearance, threadAppearance, proAllowed = pro)
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -123,6 +132,7 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
         dark = dark, contrast = appearance.increaseContrast || appearance.composition == app.chatra.core.model.Composition.Contrast,
         matte = appearance.reduceTransparency || appearance.increaseContrast || appearance.composition == app.chatra.core.model.Composition.Contrast,
         composition = appearance.composition.name, compact = appearance.density == app.chatra.core.model.Density.Compact,
+        customAccent = threadAppearance?.accent?.let { androidx.compose.ui.graphics.Color(it.argb) },
     )
     val activityContext = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.SideEffect {
@@ -138,6 +148,7 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
             androidx.compose.ui.platform.LocalDensity.current.density,
             if (container.referenceFrame) 1f else androidx.compose.ui.platform.LocalDensity.current.fontScale * appearance.textScale,
         ),
+        app.chatra.ui.appearance.LocalConversationStyle provides threadAppearance,
         LocalContainer provides container,
         LocalClock provides container.clock,
         LocalAvatarTones provides container::avatarTone,
@@ -177,8 +188,8 @@ private fun Screen(route: Route, navigator: Navigator, listStates: MutableMap<Ta
     val c = LocalContainer.current
     val dock = MainDock(navigator.tab, navigator::select) { navigator.push(Route.NewMessage()) }
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
     var inboxMenu by remember { mutableStateOf(false) }
+    var confirmAllRead by remember { mutableStateOf(0) }
     when (route) {
         Route.Start -> {
             val model = viewModel { StartViewModel(c.smsRole) }
@@ -188,60 +199,39 @@ private fun Screen(route: Route, navigator: Navigator, listStates: MutableMap<Ta
         Route.Inbox -> {
             val model = viewModel { InboxViewModel(c.conversations) }
             val list = listStates.getOrPut(Tab.Conversations) { rememberLazyListState() }
-            InboxScreen(model, list, { navigator.push(Route.Conversation(it)) }, { navigator.push(Route.Search()) }, { inboxMenu = true }, dock)
+            InboxScreen(model, list, { navigator.push(Route.Conversation(it)) }, { navigator.push(Route.Search()) }, { inboxMenu = true }, dock,
+                onDetails = { navigator.push(Route.ConversationDetails(it)) })
         }
         is Route.Conversation -> {
             val model = conversationModel(c, route.id)
             var simPicker by remember { mutableStateOf(false) }
-            var details by remember { mutableStateOf(false) }
-            var organizeError by remember { mutableStateOf<String?>(null) }
-            var threadTheme by remember { mutableStateOf(false) }
-            var trashConfirm by remember { mutableStateOf(false) }
-            val pro = c.billing?.state?.collectAsStateWithLifecycle()?.value?.entitled == true
-            val themes = app.chatra.core.model.Composition.entries.filter { !it.pro || pro }
-            if (threadTheme) ChoiceDialog("Wygląd tej rozmowy", listOf("Użyj wyglądu globalnego") + themes.map { it.label }, { choice ->
-                scope.launch {
-                    try { c.conversationAppearance?.update { all ->
-                        if (choice == 0) all - route.id.value
-                        else themes.getOrNull(choice - 1)?.let { theme -> all + (route.id.value to ((all[route.id.value] ?: app.chatra.core.model.AppearanceOverride()).copy(composition = theme))) } ?: all
-                    } } catch (e: Exception) { organizeError = e.message ?: "Nie udało się zapisać wyglądu." }
-                }
-            }, { threadTheme = false })
-            if (trashConfirm) ChoiceDialog("Przenieść dotychczasowe wiadomości do kosza na 30 dni?", listOf("Przenieś do kosza"), {
-                scope.launch { try { c.conversations.moveToTrash(route.id); navigator.back() } catch (e: Exception) { organizeError = e.message ?: "Nie udało się przenieść wiadomości." } }
-            }, { trashConfirm = false })
-            organizeError?.let { error -> ChoiceDialog(error, emptyList(), {}, { organizeError = null }) }
             val state by model.state.collectAsStateWithLifecycle()
-            ConversationScreen(model, { navigator.back() }, { if(c.isDemo) navigator.push(Route.DesignCatalog) else details=true }, { navigator.push(Route.Extras(route.id)) }, { simPicker = true }, target = route.message)
+            ConversationScreen(model, { navigator.back() }, { navigator.push(Route.ConversationDetails(route.id)) }, { navigator.push(Route.Extras(route.id)) }, { simPicker = true }, target = route.message, onMedia = { navigator.push(Route.MediaPreview(route.id, it)) })
             if (simPicker) app.chatra.ui.common.SimPicker(state.sims, (state.sim as? app.chatra.core.model.SimChoice.Ready)?.sim?.id, model::selectSim, { simPicker = false })
-            if(details) {
-                val numbers=state.summary?.participants.orEmpty().filter {app.chatra.core.model.isOutgoingNumber(it.address.raw)}
-                val noticePrefs by c.notifications.value.collectAsStateWithLifecycle()
-                val until = noticePrefs.mutedUntil[route.id.value] ?: 0
-                val muted = until > System.currentTimeMillis()
-                val participants = state.summary?.participants.orEmpty()
-                val blocks by c.organization.blocked.collectAsStateWithLifecycle()
-                val allBlocked = participants.isNotEmpty() && participants.all { p -> blocks.any { it.id == app.chatra.core.model.recipientKey(p.address.raw) } }
-                val labels = numbers.map { "Zadzwoń: ${it.label} · ${it.address.raw}" } +
-                    listOf("Szukaj w tej rozmowie", "Zaplanuj wiadomość", if (muted) "Włącz powiadomienia" else "Powiadomienia są włączone", "Wycisz na godzinę", "Wycisz na 8 godzin", "Wycisz do odwołania", if (allBlocked) "Odblokuj lokalnie" else "Zablokuj lokalnie", "Przenieś do kosza…", "Wygląd tej rozmowy…")
-                ChoiceDialog(state.summary?.title ?: "Rozmowa", labels, { option ->
-                    if (option < numbers.size) numbers.getOrNull(option)?.let { participant ->
-                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", participant.address.raw, null))) }
-                    } else if (option == numbers.size) navigator.push(Route.Search(conversation = route.id))
-                    else if (option == numbers.size + 1) navigator.push(Route.Schedule(route.id))
-                    else if (option == numbers.size + 6) scope.launch {
-                        try {
-                            participants.forEach { p -> if (allBlocked) c.organization.unblock(app.chatra.core.model.recipientKey(p.address.raw)) else c.organization.block(p.address) }
-                            if (!allBlocked) navigator.back()
-                        } catch (e: Exception) { organizeError = e.message ?: "Nie udało się zmienić blokady." }
-                    }
-                    else if (option == numbers.size + 7) trashConfirm = true
-                    else if (option == numbers.size + 8) threadTheme = true
-                    else scope.launch {
-                        val expiry = when (option - numbers.size - 2) { 1 -> System.currentTimeMillis() + 3600000; 2 -> System.currentTimeMillis() + 28800000; 3 -> Long.MAX_VALUE; else -> 0L }
-                        c.notifications.update { it.copy(mutedUntil = it.mutedUntil + (route.id.value to expiry)) }
-                    }
-                }, { details = false })
+        }
+        is Route.ConversationDetails -> app.chatra.ui.conversation.ConversationDetailsScreen(
+            conversationModel(c, route.id),
+            onBack = { navigator.back() },
+            onSearch = { navigator.push(Route.Search(conversation = route.id)) },
+            onSchedule = { navigator.push(Route.Schedule(route.id)) },
+            onTrashed = { navigator.select(Tab.Conversations); navigator.resetTo(Route.Inbox) },
+            onGallery = { navigator.push(Route.Gallery(route.id)) },
+            onAppearance = { navigator.push(Route.ThreadAppearance(route.id)) },
+        )
+        is Route.ThreadAppearance -> app.chatra.ui.appearance.ThreadAppearanceScreen(route.id) { navigator.back() }
+        is Route.Gallery -> {
+            val gallery = c.gallery
+            if (gallery == null) Placeholder("Galeria jest niedostępna.") else {
+                val access = galleryAccess(c)
+                val model = viewModel(key = "gallery-${route.id.value}") {
+                    app.chatra.ui.gallery.GalleryViewModel(createSavedStateHandle(), route.id, gallery, access)
+                }
+                app.chatra.ui.gallery.GalleryScreen(model, { navigator.back() }) { navigator.push(Route.MediaPreview(route.id, it)) }
+            }
+        }
+        is Route.MediaPreview -> c.gallery?.let { gallery ->
+            app.chatra.ui.gallery.MediaPreviewScreen(route.id, route.attachment, gallery, galleryAccess(c), { navigator.back() }) {
+                navigator.push(Route.Conversation(route.id, it))
             }
         }
         Route.Scheduled -> {
@@ -270,13 +260,23 @@ private fun Screen(route: Route, navigator: Navigator, listStates: MutableMap<Ta
     }
     if (inboxMenu) ChoiceDialog("Rozmowy", listOf("Oznacz wszystkie jako przeczytane", "Ustawienia", "Pomoc", "Projekty uzupełniające"), { option ->
         when (option) {
-            0 -> scope.launch { runCatching { c.conversations.markAllRead() } }
+            // CH070: masowe oznaczenie powyżej progu wymaga potwierdzenia z liczbą rozmów.
+            0 -> scope.launch {
+                val unread = runCatching { c.conversations.inbox().first().count { it.isUnread && !it.trashed && !it.blocked } }.getOrDefault(0)
+                if (unread > MarkAllReadConfirmThreshold) confirmAllRead = unread else runCatching { c.conversations.markAllRead() }
+            }
             1 -> navigator.select(Tab.Settings)
             2 -> navigator.push(Route.Help)
             3 -> navigator.push(Route.DesignCatalog)
         }
     }, { inboxMenu = false })
+    if (confirmAllRead > 0) ChoiceDialog("Oznaczyć $confirmAllRead rozmów jako przeczytane? Nieprzeczytane wiadomości nie zostaną otwarte.", listOf("Oznacz wszystkie"), {
+        scope.launch { runCatching { c.conversations.markAllRead() } }
+    }, { confirmAllRead = 0 })
 }
+
+/** Do trzech rozmów oznaczamy od razu; większa liczba to decyzja, którą łatwo podjąć przypadkiem. */
+internal const val MarkAllReadConfirmThreshold = 3
 
 @Composable
 private fun Sheet(sheet: Route.Sheet, navigator: Navigator) {
@@ -306,6 +306,19 @@ private fun Sheet(sheet: Route.Sheet, navigator: Navigator) {
 @Composable
 private fun conversationModel(c: AppContainer, id: app.chatra.core.model.ConversationId) = viewModel(key = "conv-${id.value}") {
     ConversationViewModel(id, c.conversations, c.drafts, c.sims, c.sendQueue, c.schedules, c.sending.value, c.clock, c.smsText, c.mmsAvailable, c.sendAccess, c.draftWriteScope)
+}
+
+@Composable
+private fun galleryAccess(container: AppContainer): kotlinx.coroutines.flow.Flow<Boolean> {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    return remember(container, context) {
+        val changes = container.platform?.changes ?: kotlinx.coroutines.flow.MutableStateFlow(0)
+        changes.map {
+            container.isDemo || container.smsRole.isHeld() && androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.READ_SMS,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+    }
 }
 
 @Composable

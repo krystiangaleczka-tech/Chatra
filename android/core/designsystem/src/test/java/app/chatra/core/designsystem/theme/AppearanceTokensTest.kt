@@ -31,4 +31,10 @@ class AppearanceTokensTest {
         assertEquals(Color(0xFFEDF0F7), t.background)
         assertFalse(t.dark); assertFalse(t.matte); assertFalse(t.compact)
     }
+    @Test fun highContrastPaletteTakesPrecedenceOverCustomAccent() {
+        val custom = Color(0xFF7340A2)
+        assertEquals(custom, AppearanceTokens(customAccent = custom).accent)
+        assertEquals(Color(0xFF0046AA), AppearanceTokens(contrast = true, customAccent = custom).accent)
+    }
+
 }

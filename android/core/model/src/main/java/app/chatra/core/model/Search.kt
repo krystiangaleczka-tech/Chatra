@@ -29,8 +29,14 @@ interface SearchRepository {
     fun search(query: SearchQuery): Flow<SearchResults>
 }
 
+private val CombiningMarks = Regex("\\p{M}+")
+private val SearchWords = Regex("[\\p{L}\\p{N}]+")
+private val CodePattern = Regex("(?iu)(?:\\bkod(?:u|em)?(?:[ \\t]+(?:odbioru|dost[eę]pu|weryfikacyjny|potwierdzenia))?|\\bpin|\\botp)[ \\t]*[:=\\-]?[ \\t]*([0-9]{3}[ -][0-9]{3}|[0-9]{4,8})(?![\\p{L}\\p{N}])")
+private val ParcelPattern = Regex("(?iu)(?:\\b(?:nr|numer)[ \\t]+(?:przesy[lł]ki|paczki)|\\btracking(?:[ \\t]+number)?|\\bprzesy[lł]ka)[ \\t]*[:#=]?[ \\t]*([A-Z0-9]{8,30})(?![A-Z0-9])")
+private val ParcelContextTerms = listOf("paczk", "przesyl", "kurier", "paczkomat", "automat paczk")
+
 fun searchFold(text: String): String = Normalizer.normalize(text.lowercase(Locale.ROOT).replace('ł', 'l').replace("ß", "ss").replace('ς', 'σ'), Normalizer.Form.NFKD)
-    .replace(Regex("\\p{M}+"), "")
+    .replace(CombiningMarks, "")
 
 /** Zakresy w oryginalnym tekście, również gdy znak jest zapisany jako litera + combining mark. */
 fun searchRanges(text: String, query: String): List<IntRange> {
@@ -58,7 +64,7 @@ fun searchRanges(text: String, query: String): List<IntRange> {
     return out
 }
 
-fun searchTerms(text: String): List<String> = Regex("[\\p{L}\\p{N}]+").findAll(searchFold(text)).map { it.value }.take(12).toList()
+fun searchTerms(text: String): List<String> = SearchWords.findAll(searchFold(text)).map { it.value }.take(12).toList()
 
 fun searchTermRanges(text: String, query: String): List<IntRange> {
     val terms = searchTerms(query)
@@ -68,7 +74,7 @@ fun searchTermRanges(text: String, query: String): List<IntRange> {
 fun SearchHit.matches(query: SearchQuery): Boolean {
     val terms = searchTerms(query.text)
     val searchable = searchFold(message.body + " " + title + " " + message.attachments.joinToString(" ") { it.label + " " + it.mimeType })
-    val words = Regex("[\\p{L}\\p{N}]+").findAll(searchable).map { it.value }.toList()
+    val words = SearchWords.findAll(searchable).map { it.value }.toList()
     val textMatches = when {
         query.text.isBlank() -> query.hasFilters
         terms.isEmpty() -> searchFold(query.text.trim()) in searchable
@@ -99,21 +105,22 @@ fun SearchHit.matches(query: SearchQuery): Boolean {
 data class QuickPattern(val kind: SearchFilter, val value: String, val range: IntRange, val confidence: PatternConfidence = PatternConfidence.Contextual)
 fun recognizeQuick(body: String): List<QuickPattern> {
     val result = mutableListOf<QuickPattern>()
-    val code = Regex("(?iu)(?:\\bkod(?:u|em)?(?:[ \\t]+(?:odbioru|dost[eę]pu|weryfikacyjny|potwierdzenia))?|\\bpin|\\botp)[ \\t]*[:=\\-]?[ \\t]*([0-9]{3}[ -][0-9]{3}|[0-9]{4,8})(?![\\p{L}\\p{N}])")
-    for (match in code.findAll(body)) {
+    for (match in CodePattern.findAll(body)) {
         val group = match.groups[1] ?: continue
         if (group.range.first > 0 && body[group.range.first - 1] == '+') continue
         result += QuickPattern(SearchFilter.Codes, group.value, group.range)
     }
-    val parcel = Regex("(?iu)(?:\\b(?:nr|numer)[ \\t]+(?:przesy[lł]ki|paczki)|\\btracking(?:[ \\t]+number)?|\\bprzesy[lł]ka)[ \\t]*[:#=]?[ \\t]*([A-Z0-9]{8,30})(?![A-Z0-9])")
-    for (match in parcel.findAll(body)) {
+    for (match in ParcelPattern.findAll(body)) {
         val group = match.groups[1] ?: continue
         if (group.value.any(Char::isDigit)) result += QuickPattern(SearchFilter.Parcels, group.value, group.range)
     }
     return result.distinctBy { it.kind to it.value }
 }
 
-fun parcelContext(body: String): Boolean = listOf("paczk", "przesyl", "kurier", "paczkomat", "automat paczk").any { it in searchFold(body) }
+fun parcelContext(body: String): Boolean {
+    val folded = searchFold(body)
+    return ParcelContextTerms.any { it in folded }
+}
 
 data class SearchDateWindow(val since: Instant?, val until: Instant?)
 fun searchDateWindow(from: java.time.LocalDate?, through: java.time.LocalDate?, zone: java.time.ZoneId): SearchDateWindow {

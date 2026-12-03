@@ -1,0 +1,18 @@
+{
+  "outcome": "discarded_due_to_notification_overlay",
+  "capturesDiscarded": 20,
+  "restorationErrors": [
+    "CalledProcessError"
+  ],
+  "remainingRecovery": null,
+  "initialNightModeRecoveredFromSettingsHistory": {
+    "mode": 3,
+    "customType": 0
+  },
+  "restoredNightMode": "Night mode: custom_schedule",
+  "restoredNightCustomType": "0",
+  "notificationSettingsBefore": {
+    "zenMode": "0",
+    "headsUp": "1"
+  }
+}

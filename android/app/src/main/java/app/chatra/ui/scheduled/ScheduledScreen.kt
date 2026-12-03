@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -106,7 +110,7 @@ fun ScheduledScreen(
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + 64.dp + 16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + app.chatra.core.designsystem.component.dockHeight() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item("header") { Header() }
@@ -173,6 +177,7 @@ private fun AlarmNotice(onAllow: () -> Unit) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun DecisionCard(
     item: ScheduledItem,
     sims: List<SimCard>,
@@ -210,7 +215,7 @@ private fun DecisionCard(
             }
             if (saved == null) SimChoice(sims, chosen) { chosen = it }
             notice?.let { BasicText(it, style = chatraText(13f, 600, 18f, color = ChatraColors.ErrorText)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.15f) 1 else 3, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val sendLabel = when (reason) {
                     DecisionReason.Missed -> "Wyślij teraz"
                     DecisionReason.Failed -> "Ponów"
@@ -240,6 +245,7 @@ private fun decisionDetail(item: ScheduledItem, reason: DecisionReason, clock: C
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun SimChoice(sims: List<SimCard>, chosen: SubscriptionId?, onChoose: (SubscriptionId) -> Unit) {
     val available = sims.filter { it.available }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -247,12 +253,12 @@ private fun SimChoice(sims: List<SimCard>, chosen: SubscriptionId?, onChoose: (S
             if (available.isEmpty()) "Brak karty SIM — wysyłka niemożliwa." else "Karta SIM z tego zlecenia jest niedostępna. Wybierz kartę:",
             style = chatraText(13f, 600, 18f, color = ChatraColors.Decision),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             available.forEach { card ->
                 val on = card.id == chosen
                 val shape = RoundedCornerShape(16.dp)
                 Box(
-                    Modifier.height(32.dp).clip(shape)
+                    Modifier.heightIn(min = 32.dp).clip(shape)
                         .background(if (on) ChatraColors.Accent else ChatraColors.white(0.75f))
                         .semantics { role = Role.RadioButton; selected = on }
                         .pressable({ onChoose(card.id) })
@@ -266,16 +272,17 @@ private fun SimChoice(sims: List<SimCard>, chosen: SubscriptionId?, onChoose: (S
 
 @Composable
 private fun ActionButton(text: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val largeFont = LocalDensity.current.fontScale > 1.15f
     val shape = RoundedCornerShape(22.dp)
     val b = cssBorder()
     val surface = if (primary) Modifier.background(if (enabled) ChatraColors.Accent else ChatraColors.Accent.copy(alpha = 0.4f))
     else Modifier.background(ChatraColors.white(0.75f)).border(b, ChatraColors.white(0.95f), shape)
     Box(
-        modifier.height(44.dp).clip(shape).then(surface)
+        modifier.heightIn(min = 44.dp).clip(shape).then(surface)
             .semantics { role = Role.Button }
             .pressable(onClick, enabled),
         contentAlignment = Alignment.Center,
-    ) { BasicText(text, style = chatraText(15f, 600, color = if (primary) Color.White else ChatraColors.TextPrimary), maxLines = 1) }
+    ) { BasicText(text, if (largeFont) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier, style = chatraText(15f, 600, color = if (primary) Color.White else ChatraColors.TextPrimary), maxLines = if (largeFont) Int.MAX_VALUE else 1) }
 }
 
 @Composable

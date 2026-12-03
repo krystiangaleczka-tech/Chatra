@@ -1,0 +1,86 @@
+{
+  "widthDp": 360,
+  "fontScale": 2,
+  "checks": {
+    "S01": {
+      "expected": [
+        "Ustaw jako domyślną aplikację SMS",
+        "Prywatność",
+        "Pomoc i kontakt"
+      ],
+      "foundLabels": [
+        "Pomoc i kontakt",
+        "Prywatność",
+        "Ustaw jako domyślną aplikację SMS"
+      ],
+      "labelPresencePassed": true
+    },
+    "S04": {
+      "expected": [
+        "Kopia bez lokalizacji",
+        "MMS"
+      ],
+      "foundLabels": [
+        "Kopia bez lokalizacji",
+        "MMS"
+      ],
+      "labelPresencePassed": true
+    },
+    "S05": {
+      "expected": [
+        "Data",
+        "Godzina",
+        "Wyślij z",
+        "Zapytaj mnie przed wysłaniem"
+      ],
+      "foundLabels": [
+        "Data",
+        "Godzina",
+        "Wyślij z",
+        "Zapytaj mnie przed wysłaniem"
+      ],
+      "labelPresencePassed": true
+    },
+    "S09": {
+      "expected": [
+        "Zwiększ kontrast",
+        "Przywróć ustawienia domyślne"
+      ],
+      "foundLabels": [
+        "Przywróć ustawienia domyślne",
+        "Zwiększ kontrast"
+      ],
+      "labelPresencePassed": true
+    },
+    "S10": {
+      "expected": [
+        "Pomoc",
+        "Prywatność"
+      ],
+      "foundLabels": [
+        "Pomoc",
+        "Prywatność"
+      ],
+      "labelPresencePassed": true
+    }
+  },
+  "pages": [
+    "S01-0",
+    "S01-1",
+    "S01-2",
+    "S04-0",
+    "S04-1",
+    "S05-0",
+    "S05-1",
+    "S09-0",
+    "S09-1",
+    "S09-2",
+    "S10-0",
+    "S10-1",
+    "S10-2",
+    "S10-3"
+  ],
+  "scope": "Presence of target labels across fontScale 2.0 scroll positions, with visual review of fourteen viewports",
+  "labelPresencePassed": true,
+  "fullControlVisibilityVerified": false
+}

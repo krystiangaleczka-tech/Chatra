@@ -1,0 +1,77 @@
+INSTRUMENTATION_STATUS: class=app.chatra.acceptance.ManualSearchDiagnosticTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+app.chatra.acceptance.ManualSearchDiagnosticTest:
+INSTRUMENTATION_STATUS: test=exactSentSmsAndSearchIndex
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=app.chatra.acceptance.ManualSearchDiagnosticTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Exactly one QA SMS must exist in the sent provider expected:<1> but was:<0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at app.chatra.acceptance.ManualSearchDiagnosticTest$exactSentSmsAndSearchIndex$1.invokeSuspend(ManualSearchDiagnosticTest.kt:48)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:256)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:54)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlockingImpl(Builders.kt:30)
+	at kotlinx.coroutines.BuildersKt.runBlockingImpl(dex-id-b3b6ed50743e22532ce4b4932fa4267fb8a45f02:1)
+	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK(Builders.concurrent.kt:172)
+	at kotlinx.coroutines.BuildersKt.runBlockingK(dex-id-b3b6ed50743e22532ce4b4932fa4267fb8a45f02:1)
+	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK$default(Builders.concurrent.kt:157)
+	at kotlinx.coroutines.BuildersKt.runBlockingK$default(dex-id-b3b6ed50743e22532ce4b4932fa4267fb8a45f02:1)
+	at app.chatra.acceptance.ManualSearchDiagnosticTest.exactSentSmsAndSearchIndex(ManualSearchDiagnosticTest.kt:21)
+
+INSTRUMENTATION_STATUS: stream=
+Error in exactSentSmsAndSearchIndex(app.chatra.acceptance.ManualSearchDiagnosticTest):
+java.lang.AssertionError: Exactly one QA SMS must exist in the sent provider expected:<1> but was:<0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at app.chatra.acceptance.ManualSearchDiagnosticTest$exactSentSmsAndSearchIndex$1.invokeSuspend(ManualSearchDiagnosticTest.kt:48)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:256)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:54)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlockingImpl(Builders.kt:30)
+	at kotlinx.coroutines.BuildersKt.runBlockingImpl(dex-id-b3b6ed50743e22532ce4b4932fa4267fb8a45f02:1)
+	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK(Builders.concurrent.kt:172)
+	at kotlinx.coroutines.BuildersKt.runBlockingK(dex-id-b3b6ed50743e22532ce4b4932fa4267fb8a45f02:1)
+	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK$default(Builders.concurrent.kt:157)
+	at kotlinx.coroutines.BuildersKt.runBlockingK$default(dex-id-b3b6ed50743e22532ce4b4932fa4267fb8a45f02:1)
+	at app.chatra.acceptance.ManualSearchDiagnosticTest.exactSentSmsAndSearchIndex(ManualSearchDiagnosticTest.kt:21)
+
+INSTRUMENTATION_STATUS: test=exactSentSmsAndSearchIndex
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 21,943
+There was 1 failure:
+1) exactSentSmsAndSearchIndex(app.chatra.acceptance.ManualSearchDiagnosticTest)
+java.lang.AssertionError: Exactly one QA SMS must exist in the sent provider expected:<1> but was:<0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at app.chatra.acceptance.ManualSearchDiagnosticTest$exactSentSmsAndSearchIndex$1.invokeSuspend(ManualSearchDiagnosticTest.kt:48)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:256)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:54)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlockingImpl(Builders.kt:30)
+	at kotlinx.coroutines.BuildersKt.runBlockingImpl(dex-id-b3b6ed50743e22532ce4b4932fa4267fb8a45f02:1)
+	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK(Builders.concurrent.kt:172)
+	at kotlinx.coroutines.BuildersKt.runBlockingK(dex-id-b3b6ed50743e22532ce4b4932fa4267fb8a45f02:1)
+	at kotlinx.coroutines.BuildersKt__Builders_concurrentKt.runBlockingK$default(Builders.concurrent.kt:157)
+	at kotlinx.coroutines.BuildersKt.runBlockingK$default(dex-id-b3b6ed50743e22532ce4b4932fa4267fb8a45f02:1)
+	at app.chatra.acceptance.ManualSearchDiagnosticTest.exactSentSmsAndSearchIndex(ManualSearchDiagnosticTest.kt:21)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

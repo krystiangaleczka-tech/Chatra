@@ -118,6 +118,26 @@ class InMemoryChatra(
         summaries.update { all -> all[id]?.let { all + (id to it.copy(unreadCount = 0)) } ?: all }
     }
 
+    /** Ręczne „nieprzeczytane” (CH070): ostatnia przychodząca wiadomość wraca do stanu nieprzeczytanej. */
+    override suspend fun markUnread(id: ConversationId) {
+        history.update { all ->
+            val list = all[id].orEmpty()
+            val last = list.filter { it.direction == Direction.Incoming }.maxByOrNull { it.timestamp } ?: return@update all
+            all + (id to list.map { if (it.ref == last.ref) it.copy(read = false) else it })
+        }
+        summaries.update { all -> all[id]?.let { all + (id to it.copy(unreadCount = maxOf(1, it.unreadCount))) } ?: all }
+    }
+
+    override suspend fun markShown(id: ConversationId, refs: Set<MessageRef>) {
+        var remaining = 0
+        history.update { all ->
+            val list = all[id].orEmpty().map { if (it.ref in refs) it.copy(read = true) else it }
+            remaining = list.count { it.direction == Direction.Incoming && !it.read }
+            all + (id to list)
+        }
+        summaries.update { all -> all[id]?.let { all + (id to it.copy(unreadCount = remaining)) } ?: all }
+    }
+
     override suspend fun setPinned(id: ConversationId, pinned: Boolean) {
         summaries.update { all -> all[id]?.let { all + (id to it.copy(pinned = pinned)) } ?: all }
     }

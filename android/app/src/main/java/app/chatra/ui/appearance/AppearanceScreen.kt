@@ -200,7 +200,7 @@ private fun TextSlider(step: Int, onChange: (Int) -> Unit, modifier: Modifier = 
 }
 
 @Composable
-private fun ConversationPreview(prefs: AppearancePrefs) {
+internal fun ConversationPreview(prefs: AppearancePrefs, title: String = "Ola Nowak") {
     val dark = prefs.mode == ThemeMode.Dark || (prefs.mode == ThemeMode.Auto && isSystemInDarkTheme())
     val ink = if (dark) Color.White else ChatraColors.TextPrimary
     val matte = prefs.reduceTransparency || prefs.increaseContrast || prefs.composition == AppearanceComposition.Contrast
@@ -209,17 +209,22 @@ private fun ConversationPreview(prefs: AppearancePrefs) {
     val base = if (prefs == AppearancePrefs.Default) Color(0xFFF2F4FA) else tokens.background
     val scale = if (LocalContainer.current.referenceFrame) prefs.textScale else 1f
     val background = CssBackground(base, if (dark || prefs.composition != AppearanceComposition.Glass) emptyList() else listOf(RadialLayer(.8f, .6f, 0f, 0f, Color(0xFF9CC3FF)), RadialLayer(.7f, .6f, 1f, 1f, Color(0xFFFFC2AE))))
+    val threadBackground = conversationBackground(background, tokens, LocalConversationStyle.current)
+    val photo = rememberConversationPhoto()
     val shape = RoundedCornerShape(28.dp)
     Box(Modifier.fillMaxWidth().height(196.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).cssShadow(shape, CssShadow(10.dp, 30.dp, Color(27,35,74).copy(alpha = .12f))).clip(shape).background(base).border(cssBorder(), ChatraColors.white(.95f), shape).semantics { contentDescription = "Podgląd rozmowy w wybranym wyglądzie" }) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { drawCssBackground(background) }
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { drawCssBackground(threadBackground); drawConversationPhoto(photo, dark) }
         Column(Modifier.fillMaxSize().padding(14.dp + cssBorder()), verticalArrangement = Arrangement.spacedBy(if (prefs.density == ListDensity.Compact) 3.dp else 6.dp)) {
             Row(Modifier.align(Alignment.CenterHorizontally).heightIn(min = 32.dp).clip(RoundedCornerShape(15.dp)).background(surface).border(cssBorder(), ChatraColors.white(.95f), RoundedCornerShape(15.dp)).padding(start = 4.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(AvatarTones.Rose.top, AvatarTones.Rose.bottom))))
-                BasicText("Ola Nowak", style = chatraText(12f * scale, 600, color = ink))
+                BasicText(title, style = chatraText(12f * scale, 600, color = ink))
             }
-            val incoming = RoundedCornerShape(16.dp,16.dp,16.dp,5.dp)
+            val square = LocalConversationStyle.current?.bubbles == BubbleStyle.SoftSquare
+            val radius = if (square) 10.dp else 16.dp
+            val tail = if (square) 3.dp else 5.dp
+            val incoming = RoundedCornerShape(radius, radius, radius, tail)
             BasicText("Dotarły, wyglądają super!", Modifier.clip(incoming).background(surface).border(cssBorder(), ChatraColors.white(.95f), incoming).padding(horizontal = 12.dp + cssBorder(), vertical = 7.dp + cssBorder()), style = chatraText(14f * scale, color = ink))
-            BasicText("To w sobotę o 18:00?", Modifier.align(Alignment.End).clip(RoundedCornerShape(16.dp,16.dp,5.dp,16.dp)).background(if (prefs.increaseContrast) Color(0xFF0046AA) else ChatraColors.Accent).padding(horizontal = 12.dp, vertical = 7.dp), style = chatraText(14f * scale, color = Color.White))
+            BasicText("To w sobotę o 18:00?", Modifier.align(Alignment.End).clip(RoundedCornerShape(radius, radius, tail, radius)).background(if (prefs.increaseContrast) Color(0xFF0046AA) else ChatraColors.Accent).padding(horizontal = 12.dp, vertical = 7.dp), style = chatraText(14f * scale, color = Color.White))
             Spacer(Modifier.weight(1f))
             Box(Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(RoundedCornerShape(17.dp)).background(surface).border(cssBorder(), ChatraColors.white(.95f), RoundedCornerShape(17.dp)).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                 BasicText("Wiadomość SMS", style = chatraText(13f * scale, color = if (dark) Color.White else ChatraColors.TextSecondary))

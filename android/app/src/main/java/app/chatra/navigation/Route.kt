@@ -7,6 +7,10 @@ sealed interface Route {
     data object Start : Route
     data object Inbox : Route
     data class Conversation(val id: ConversationId, val message: app.chatra.core.model.MessageRef? = null) : Route
+    data class ConversationDetails(val id: ConversationId) : Route
+    data class ThreadAppearance(val id: ConversationId) : Route
+    data class Gallery(val id: ConversationId) : Route
+    data class MediaPreview(val id: ConversationId, val attachment: app.chatra.core.model.AttachmentId) : Route
     data class Search(val initialQuery: String = "", val initialFilter: String? = null, val conversation: ConversationId? = null) : Route
     data object Scheduled : Route
     data object Settings : Route

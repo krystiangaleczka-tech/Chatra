@@ -1,0 +1,3 @@
+         1794598386.742 31008 31031 I ChatraDeviceQA: SIM:slot=0:sub=1:embedded=false:active=1
+         1794598389.357 31008 31031 I ChatraDeviceQA: MMS_RESULT:correlationId=4b847a90-c983-4d71-93a8-146c52f79efd:state=SENT
+         1794598389.358 31008 31031 I ChatraDeviceQA: MMS_PAYLOAD_SHA256=3216e81eeb9bb7c646efec013512ab6966e845cc0c41618eb4ea884bcba078b9

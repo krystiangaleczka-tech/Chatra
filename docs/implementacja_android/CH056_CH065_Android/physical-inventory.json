@@ -1,0 +1,33 @@
+{
+  "task": "CH056",
+  "capturedAt": "2026-11-13T18:26:34.414791+00:00",
+  "deviceIdSha256": "4a817e0648312ac4059f3656b90d01810b3e720e60bb792738c4ba76c0409f5b",
+  "environmentKind": "physical",
+  "properties": {
+    "ro.product.manufacturer": "samsung",
+    "ro.product.model": "SM-S948B",
+    "ro.build.fingerprint": "samsung/m3qxeea/m3q:17/CP2A.260605.016/S948BXXU5BZJA_OXM5BZJA:user/release-keys",
+    "ro.build.version.release": "17",
+    "ro.build.version.sdk": "37",
+    "ro.build.version.security_patch": "2026-10-05",
+    "ro.hardware": "qcom",
+    "ro.kernel.qemu": "0",
+    "gsm.operator.alpha": ",Orange",
+    "gsm.operator.numeric": ",26003",
+    "gsm.sim.state": "ABSENT,LOADED",
+    "persist.sys.timezone": "Europe/Warsaw"
+  },
+  "displaySize": "Physical size: 1440x3120",
+  "density": "Physical density: 600\nOverride density: 560",
+  "smsRoleHolders": [
+    "com.textra"
+  ],
+  "permissions": {
+    "READ_SMS": false,
+    "SEND_SMS": false,
+    "READ_PHONE_STATE": false,
+    "READ_CONTACTS": false,
+    "POST_NOTIFICATIONS": false
+  },
+  "telephonyAcceptance": "not-run"
+}

@@ -1,0 +1,74 @@
+{
+  "task": "CH056",
+  "device": "SM-A156B",
+  "api": 36,
+  "operatorMccMnc": "26003",
+  "cases": [
+    {
+      "case": "short",
+      "senderPassed": true,
+      "receiverPassed": null,
+      "payloadSha256": "dd8e98991a6f89cb612c3347773d14a8c8ac61a798c65cf95f4cd405b8970ecc",
+      "requiresDeliveryReport": true
+    },
+    {
+      "case": "unicode",
+      "senderPassed": true,
+      "receiverPassed": null,
+      "payloadSha256": "467705573d927297fb7397751f91c266fb2a0d9c4fc72ff81d6b6e1bc935e384",
+      "requiresDeliveryReport": true
+    },
+    {
+      "case": "long",
+      "senderPassed": true,
+      "receiverPassed": null,
+      "payloadSha256": "d53d84cf721a7febe9f7188c4700596b830ebf129ae5a60e02bc1d2d3f96dc3e",
+      "requiresDeliveryReport": true
+    },
+    {
+      "case": "schedule",
+      "senderPassed": true,
+      "receiverPassed": null,
+      "payloadSha256": "0527e0ab5de495cea247c9dd745a0de78660c22e776045a86549f12a2959cba6",
+      "requiresDeliveryReport": false
+    },
+    {
+      "case": "mms",
+      "senderPassed": true,
+      "receiverPassed": null,
+      "payloadSha256": "3216e81eeb9bb7c646efec013512ab6966e845cc0c41618eb4ea884bcba078b9",
+      "requiresDeliveryReport": false
+    },
+    {
+      "case": "incoming_sms",
+      "direction": "incoming",
+      "senderPassed": null,
+      "receiverPassed": true,
+      "payloadSha256": "a6fd32672d6dd841d96983f7ed152360d4f1116498e07dec90f1af3e5323885a",
+      "receivingPackage": "app.chatra.qa",
+      "copies": 1
+    },
+    {
+      "case": "incoming_mms",
+      "direction": "incoming",
+      "senderPassed": null,
+      "receiverPassed": true,
+      "payloadSha256": "bc29274747f5ab7b02093d9c94b189b67293f86399c464e2a5294be423d06299",
+      "receivingPackage": "app.chatra.qa",
+      "copies": 1,
+      "readableImages": 1
+    }
+  ],
+  "passedRequestedOutgoingCases": true,
+  "incomingAcceptance": "live_sms_received_by_chatra_exact_payload_one_copy",
+  "notes": [
+    "Initial MMS scenario omitted mediaVariant. Validation stopped it before carrier submission. Corrected scenario explicitly selects Mms and passes.",
+    "Receiver is outside the ADB test scope. SMS delivery reports were checked on A15."
+  ],
+  "incomingFollowUpReport": "a15-manual-incoming-retry.json",
+  "incomingHistoryReadReport": "a15-manual-incoming-read.json",
+  "directChatraReceiverAcceptance": "passed_on_a15_orange",
+  "incomingLiveReport": "a15-live-incoming.json",
+  "incomingMmsAcceptance": "passed_on_a15_orange_exact_text_one_readable_image_one_copy",
+  "incomingMmsReport": "a15-live-incoming-mms.json"
+}

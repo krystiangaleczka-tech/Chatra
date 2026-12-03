@@ -29,4 +29,16 @@ class AppearanceInheritanceTest {
         assertEquals(Composition.Forest, thread.composition)
         assertEquals(Composition.Mist, resolveAppearance(global.copy(composition = Composition.Mist), thread, proAllowed = false).composition)
     }
+    @Test fun customAccentPaletteKeepsWhiteBubbleTextAboveFourPointFiveContrast() {
+        fun linear(value: Int): Double {
+            val v = value / 255.0
+            return if (v <= 0.04045) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+        }
+        for (accent in ConversationAccent.entries) {
+            val rgb = accent.argb.toInt()
+            val luminance = 0.2126 * linear(rgb ushr 16 and 255) + 0.7152 * linear(rgb ushr 8 and 255) + 0.0722 * linear(rgb and 255)
+            assertTrue(accent.name, 1.05 / (luminance + 0.05) >= 4.5)
+        }
+    }
+
 }

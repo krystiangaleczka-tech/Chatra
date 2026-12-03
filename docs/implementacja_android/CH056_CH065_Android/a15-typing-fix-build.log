@@ -1,0 +1,470 @@
+Reusing configuration cache.
+> Task :core:model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:model:processResources NO-SOURCE
+> Task :core:model:processTestResources NO-SOURCE
+> Task :core:testing:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:testing:processResources NO-SOURCE
+> Task :core:testing:processTestResources NO-SOURCE
+> Task :core:designsystem:preBuild UP-TO-DATE
+> Task :core:designsystem:preDebugBuild UP-TO-DATE
+> Task :core:designsystem:generateDebugResources UP-TO-DATE
+> Task :core:model:compileKotlin UP-TO-DATE
+> Task :core:model:compileJava NO-SOURCE
+> Task :core:model:classes UP-TO-DATE
+> Task :core:designsystem:packageDebugResources UP-TO-DATE
+> Task :core:model:jar UP-TO-DATE
+> Task :core:testing:compileKotlin UP-TO-DATE
+> Task :core:testing:compileJava NO-SOURCE
+> Task :core:testing:classes UP-TO-DATE
+> Task :core:testing:jar UP-TO-DATE
+> Task :core:model:compileTestKotlin UP-TO-DATE
+> Task :core:model:compileTestJava NO-SOURCE
+> Task :core:model:testClasses UP-TO-DATE
+> Task :core:model:test UP-TO-DATE
+> Task :core:designsystem:processDebugNavigationResources UP-TO-DATE
+> Task :core:designsystem:parseDebugLocalResources UP-TO-DATE
+> Task :core:testing:compileTestKotlin UP-TO-DATE
+> Task :core:designsystem:generateDebugRFile UP-TO-DATE
+> Task :core:testing:compileTestJava NO-SOURCE
+> Task :core:testing:testClasses UP-TO-DATE
+> Task :core:testing:test UP-TO-DATE
+> Task :core:designsystem:javaPreCompileDebug UP-TO-DATE
+> Task :core:designsystem:preDebugUnitTestBuild UP-TO-DATE
+> Task :core:designsystem:compileDebugKotlin UP-TO-DATE
+> Task :core:designsystem:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:designsystem:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :core:designsystem:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :core:designsystem:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :core:designsystem:compressDebugJavaRes UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDemoDebugBuild UP-TO-DATE
+> Task :app:generateDemoDebugBuildConfig UP-TO-DATE
+> Task :app:generateDemoDebugResources UP-TO-DATE
+> Task :app:packageDemoDebugResources UP-TO-DATE
+> Task :app:processDemoDebugNavigationResources UP-TO-DATE
+> Task :core:designsystem:generateDebugUnitTestStubRFile UP-TO-DATE
+> Task :app:parseDemoDebugLocalResources UP-TO-DATE
+> Task :app:generateDemoDebugRFile UP-TO-DATE
+> Task :core:designsystem:compileDebugUnitTestKotlin UP-TO-DATE
+> Task :core:designsystem:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :core:designsystem:compressDebugUnitTestJavaRes UP-TO-DATE
+> Task :core:designsystem:extractDebugUnitTestJavaRes UP-TO-DATE
+> Task :core:designsystem:testDebugUnitTest UP-TO-DATE
+> Task :app:javaPreCompileDemoDebug UP-TO-DATE
+> Task :core:designsystem:writeDebugAarMetadata UP-TO-DATE
+> Task :app:checkDemoDebugAarMetadata UP-TO-DATE
+> Task :app:mapDemoDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileDemoDebugNavigationResources UP-TO-DATE
+> Task :app:mergeDemoDebugResources UP-TO-DATE
+> Task :app:createDemoDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDemoDebug UP-TO-DATE
+> Task :core:designsystem:extractDeepLinksDebug UP-TO-DATE
+> Task :core:designsystem:processDebugManifest UP-TO-DATE
+> Task :app:processDemoDebugMainManifest UP-TO-DATE
+> Task :app:processDemoDebugManifest UP-TO-DATE
+> Task :app:processDemoDebugManifestForPackage UP-TO-DATE
+> Task :core:designsystem:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:designsystem:compileDebugLibraryResources UP-TO-DATE
+> Task :app:processDemoDebugResources UP-TO-DATE
+> Task :app:preDemoDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDemoDebugUnitTest UP-TO-DATE
+> Task :app:preFullDebugBuild UP-TO-DATE
+> Task :app:generateFullDebugBuildConfig UP-TO-DATE
+> Task :app:generateFullDebugResources UP-TO-DATE
+> Task :app:packageFullDebugResources UP-TO-DATE
+> Task :core:database:preBuild UP-TO-DATE
+> Task :core:database:preDebugBuild UP-TO-DATE
+> Task :core:database:processDebugNavigationResources UP-TO-DATE
+> Task :app:processFullDebugNavigationResources UP-TO-DATE
+> Task :app:parseFullDebugLocalResources UP-TO-DATE
+> Task :app:generateFullDebugRFile UP-TO-DATE
+> Task :core:database:generateDebugResources UP-TO-DATE
+> Task :core:database:packageDebugResources UP-TO-DATE
+> Task :core:database:parseDebugLocalResources UP-TO-DATE
+> Task :core:database:generateDebugRFile UP-TO-DATE
+> Task :core:database:kspDebugKotlin UP-TO-DATE
+> Task :core:database:compileDebugKotlin UP-TO-DATE
+> Task :core:database:javaPreCompileDebug UP-TO-DATE
+> Task :core:database:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:database:preReleaseBuild UP-TO-DATE
+> Task :core:database:generateReleaseResources UP-TO-DATE
+> Task :core:database:packageReleaseResources UP-TO-DATE
+> Task :core:database:processReleaseNavigationResources UP-TO-DATE
+> Task :core:database:parseReleaseLocalResources UP-TO-DATE
+> Task :core:database:generateReleaseRFile UP-TO-DATE
+> Task :core:database:kspReleaseKotlin UP-TO-DATE
+> Task :core:database:compileReleaseKotlin UP-TO-DATE
+> Task :core:database:javaPreCompileRelease UP-TO-DATE
+> Task :core:database:compileReleaseJavaWithJavac NO-SOURCE
+> Task :core:database:copyRoomSchemas NO-SOURCE
+> Task :core:database:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :app:compileDemoDebugKotlin
+> Task :app:compileFullDebugKotlin
+> Task :app:compressDemoDebugJavaRes UP-TO-DATE
+> Task :app:javaPreCompileFullDebug UP-TO-DATE
+> Task :app:compileFullDebugJavaWithJavac UP-TO-DATE
+> Task :app:compileDemoDebugJavaWithJavac UP-TO-DATE
+> Task :core:database:writeDebugAarMetadata UP-TO-DATE
+> Task :app:bundleDemoDebugClassesToRuntimeJar
+> Task :app:bundleDemoDebugClassesToCompileJar
+> Task :app:checkFullDebugAarMetadata UP-TO-DATE
+> Task :app:mapFullDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileFullDebugNavigationResources UP-TO-DATE
+> Task :app:mergeFullDebugResources UP-TO-DATE
+> Task :app:createFullDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksFullDebug UP-TO-DATE
+> Task :core:database:extractDeepLinksDebug UP-TO-DATE
+> Task :core:database:processDebugManifest UP-TO-DATE
+> Task :app:processFullDebugMainManifest UP-TO-DATE
+> Task :app:processFullDebugManifest UP-TO-DATE
+> Task :app:processFullDebugManifestForPackage UP-TO-DATE
+> Task :core:database:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:database:compileDebugLibraryResources UP-TO-DATE
+> Task :app:processFullDebugResources UP-TO-DATE
+> Task :app:bundleFullDebugClassesToRuntimeJar
+> Task :app:bundleFullDebugClassesToCompileJar
+> Task :app:preFullDebugUnitTestBuild UP-TO-DATE
+> Task :app:compileDemoDebugUnitTestKotlin
+> Task :app:compileDemoDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:compressDemoDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:extractDemoDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:compileFullDebugUnitTestKotlin
+> Task :app:javaPreCompileFullDebugUnitTest UP-TO-DATE
+> Task :app:compileFullDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:compressFullDebugJavaRes UP-TO-DATE
+> Task :app:compressFullDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:extractFullDebugUnitTestJavaRes UP-TO-DATE
+> Task :core:database:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :core:database:compressDebugJavaRes UP-TO-DATE
+> Task :app:testFullDebugUnitTest
+> Task :app:mergeDemoDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDemoDebugAssets UP-TO-DATE
+> Task :core:designsystem:generateDebugAssets UP-TO-DATE
+> Task :core:designsystem:mergeDebugAssets UP-TO-DATE
+> Task :app:mergeDemoDebugAssets UP-TO-DATE
+> Task :app:compressDemoDebugAssets UP-TO-DATE
+> Task :app:generateDemoDebugGlobalSynthetics UP-TO-DATE
+> Task :app:mergeDemoDebugJavaResource UP-TO-DATE
+> Task :app:checkDemoDebugDuplicateClasses UP-TO-DATE
+> Task :app:desugarDemoDebugFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexDemoDebug UP-TO-DATE
+> Task :core:designsystem:bundleLibRuntimeToDirDebug UP-TO-DATE
+> Task :app:testDemoDebugUnitTest
+> Task :app:mergeLibDexDemoDebug UP-TO-DATE
+> Task :app:mergeDemoDebugJniLibFolders UP-TO-DATE
+> Task :core:designsystem:mergeDebugJniLibFolders UP-TO-DATE
+> Task :core:designsystem:mergeDebugNativeLibs NO-SOURCE
+> Task :core:designsystem:copyDebugJniLibsProjectOnly UP-TO-DATE
+> Task :app:mergeDemoDebugNativeLibs UP-TO-DATE
+> Task :app:stripDemoDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningDemoDebug UP-TO-DATE
+> Task :app:writeDemoDebugAppMetadata UP-TO-DATE
+> Task :app:writeDemoDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preDemoDebugAndroidTestBuild SKIPPED
+> Task :app:mergeDemoDebugAndroidTestManifest UP-TO-DATE
+> Task :app:processDemoDebugAndroidTestManifest UP-TO-DATE
+> Task :app:generateDemoDebugAndroidTestBuildConfig UP-TO-DATE
+> Task :app:generateDemoDebugAndroidTestResources UP-TO-DATE
+> Task :app:packageDemoDebugAndroidTestResources UP-TO-DATE
+> Task :app:processDemoDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:parseDemoDebugAndroidTestLocalResources UP-TO-DATE
+> Task :app:generateDemoDebugAndroidTestRFile UP-TO-DATE
+
+> Task :app:compileDemoDebugAndroidTestKotlin
+w: file:///Users/krystiangaleczka/Documents/Chatra/android/app/src/androidTestDemo/java/app/chatra/ui/ConversationDetailsTest.kt:28:29 'fun createEmptyComposeRule(effectContext: CoroutineContext = ...): ComposeTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createEmptyComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+
+> Task :app:javaPreCompileDemoDebugAndroidTest UP-TO-DATE
+> Task :app:compileDemoDebugAndroidTestJavaWithJavac UP-TO-DATE
+> Task :app:generateDemoDebugAndroidTestAssets UP-TO-DATE
+> Task :app:mergeDemoDebugAndroidTestAssets UP-TO-DATE
+> Task :app:compressDemoDebugAndroidTestAssets UP-TO-DATE
+> Task :app:generateDemoDebugAndroidTestGlobalSynthetics UP-TO-DATE
+> Task :app:compressDemoDebugAndroidTestJavaRes UP-TO-DATE
+> Task :app:mergeDemoDebugAndroidTestJavaResource UP-TO-DATE
+> Task :app:checkDemoDebugAndroidTestDuplicateClasses UP-TO-DATE
+> Task :app:desugarDemoDebugAndroidTestFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexDemoDebugAndroidTest UP-TO-DATE
+> Task :app:mergeLibDexDemoDebugAndroidTest UP-TO-DATE
+> Task :app:checkDemoDebugAndroidTestAarMetadata UP-TO-DATE
+> Task :app:mapDemoDebugAndroidTestSourceSetPaths UP-TO-DATE
+> Task :app:compileDemoDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:mergeDemoDebugAndroidTestResources UP-TO-DATE
+> Task :app:processDemoDebugAndroidTestResources UP-TO-DATE
+> Task :app:dexBuilderDemoDebugAndroidTest
+> Task :app:mergeProjectDexDemoDebugAndroidTest
+> Task :app:mergeDemoDebugAndroidTestJniLibFolders UP-TO-DATE
+> Task :app:mergeDemoDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDemoDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningDemoDebugAndroidTest UP-TO-DATE
+> Task :app:writeDemoDebugAndroidTestSigningConfigVersions UP-TO-DATE
+> Task :app:packageDemoDebugAndroidTest
+> Task :app:createDemoDebugAndroidTestApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleDemoDebugAndroidTest
+> Task :app:mergeFullDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateFullDebugAssets UP-TO-DATE
+> Task :core:database:generateDebugAssets UP-TO-DATE
+> Task :core:database:mergeDebugAssets UP-TO-DATE
+> Task :app:mergeFullDebugAssets UP-TO-DATE
+> Task :app:compressFullDebugAssets UP-TO-DATE
+> Task :app:generateFullDebugGlobalSynthetics UP-TO-DATE
+> Task :app:checkFullDebugDuplicateClasses UP-TO-DATE
+> Task :app:desugarFullDebugFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexFullDebug UP-TO-DATE
+> Task :app:mergeFullDebugJavaResource UP-TO-DATE
+> Task :core:database:bundleLibRuntimeToDirDebug UP-TO-DATE
+> Task :app:mergeLibDexFullDebug UP-TO-DATE
+> Task :app:dexBuilderDemoDebug
+> Task :app:mergeProjectDexDemoDebug
+> Task :app:packageDemoDebug
+> Task :app:createDemoDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleDemoDebug
+> Task :app:mergeFullDebugJniLibFolders UP-TO-DATE
+> Task :core:database:mergeDebugJniLibFolders UP-TO-DATE
+> Task :core:database:mergeDebugNativeLibs NO-SOURCE
+> Task :core:database:copyDebugJniLibsProjectOnly UP-TO-DATE
+> Task :app:mergeFullDebugNativeLibs UP-TO-DATE
+> Task :app:stripFullDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningFullDebug UP-TO-DATE
+> Task :app:writeFullDebugAppMetadata UP-TO-DATE
+> Task :app:writeFullDebugSigningConfigVersions UP-TO-DATE
+> Task :app:preFullDebugAndroidTestBuild SKIPPED
+> Task :app:mergeFullDebugAndroidTestManifest UP-TO-DATE
+> Task :app:processFullDebugAndroidTestManifest UP-TO-DATE
+> Task :app:generateFullDebugAndroidTestBuildConfig UP-TO-DATE
+> Task :app:generateFullDebugAndroidTestResources UP-TO-DATE
+> Task :app:packageFullDebugAndroidTestResources UP-TO-DATE
+> Task :app:processFullDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:parseFullDebugAndroidTestLocalResources UP-TO-DATE
+> Task :app:generateFullDebugAndroidTestRFile UP-TO-DATE
+> Task :app:compileFullDebugAndroidTestKotlin
+> Task :app:javaPreCompileFullDebugAndroidTest UP-TO-DATE
+> Task :app:compileFullDebugAndroidTestJavaWithJavac UP-TO-DATE
+> Task :app:generateFullDebugAndroidTestAssets UP-TO-DATE
+> Task :app:mergeFullDebugAndroidTestAssets UP-TO-DATE
+> Task :app:compressFullDebugAndroidTestAssets UP-TO-DATE
+> Task :app:generateFullDebugAndroidTestGlobalSynthetics UP-TO-DATE
+> Task :app:checkFullDebugAndroidTestDuplicateClasses UP-TO-DATE
+> Task :app:desugarFullDebugAndroidTestFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexFullDebugAndroidTest UP-TO-DATE
+> Task :app:compressFullDebugAndroidTestJavaRes UP-TO-DATE
+> Task :app:mergeFullDebugAndroidTestJavaResource UP-TO-DATE
+> Task :app:mergeLibDexFullDebugAndroidTest UP-TO-DATE
+> Task :app:checkFullDebugAndroidTestAarMetadata UP-TO-DATE
+> Task :app:mapFullDebugAndroidTestSourceSetPaths UP-TO-DATE
+> Task :app:compileFullDebugAndroidTestNavigationResources UP-TO-DATE
+> Task :app:mergeFullDebugAndroidTestResources UP-TO-DATE
+> Task :app:processFullDebugAndroidTestResources UP-TO-DATE
+> Task :app:dexBuilderFullDebugAndroidTest UP-TO-DATE
+> Task :app:mergeProjectDexFullDebugAndroidTest UP-TO-DATE
+> Task :app:mergeFullDebugAndroidTestJniLibFolders UP-TO-DATE
+> Task :app:mergeFullDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripFullDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningFullDebugAndroidTest UP-TO-DATE
+> Task :app:writeFullDebugAndroidTestSigningConfigVersions UP-TO-DATE
+> Task :app:packageFullDebugAndroidTest UP-TO-DATE
+> Task :app:createFullDebugAndroidTestApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleFullDebugAndroidTest UP-TO-DATE
+> Task :app:preFullReleaseBuild UP-TO-DATE
+> Task :app:mergeFullReleaseJniLibFolders UP-TO-DATE
+> Task :core:database:mergeReleaseJniLibFolders UP-TO-DATE
+> Task :core:database:mergeReleaseNativeLibs NO-SOURCE
+> Task :core:database:copyReleaseJniLibsProjectOnly UP-TO-DATE
+> Task :core:designsystem:preReleaseBuild UP-TO-DATE
+> Task :core:designsystem:mergeReleaseJniLibFolders UP-TO-DATE
+> Task :core:designsystem:mergeReleaseNativeLibs NO-SOURCE
+> Task :core:designsystem:copyReleaseJniLibsProjectOnly UP-TO-DATE
+> Task :app:mergeFullReleaseNativeLibs UP-TO-DATE
+> Task :app:stripFullReleaseDebugSymbols UP-TO-DATE
+> Task :app:extractFullReleaseNativeSymbolTables UP-TO-DATE
+> Task :app:mergeFullReleaseNativeDebugMetadata UP-TO-DATE
+> Task :core:database:mergeReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :core:database:exportReleaseConsumerProguardFiles UP-TO-DATE
+> Task :core:designsystem:generateReleaseResources UP-TO-DATE
+> Task :core:designsystem:packageReleaseResources UP-TO-DATE
+> Task :core:designsystem:processReleaseNavigationResources UP-TO-DATE
+> Task :core:designsystem:parseReleaseLocalResources UP-TO-DATE
+> Task :core:designsystem:generateReleaseRFile UP-TO-DATE
+> Task :core:designsystem:compileReleaseKotlin UP-TO-DATE
+> Task :core:designsystem:javaPreCompileRelease UP-TO-DATE
+> Task :core:designsystem:compileReleaseJavaWithJavac NO-SOURCE
+> Task :core:designsystem:mergeReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :core:designsystem:exportReleaseConsumerProguardFiles UP-TO-DATE
+> Task :app:checkFullReleaseDuplicateClasses UP-TO-DATE
+> Task :app:generateFullReleaseBuildConfig UP-TO-DATE
+> Task :app:generateFullReleaseResources UP-TO-DATE
+> Task :app:packageFullReleaseResources UP-TO-DATE
+> Task :app:processFullReleaseNavigationResources UP-TO-DATE
+> Task :app:parseFullReleaseLocalResources UP-TO-DATE
+> Task :app:generateFullReleaseRFile UP-TO-DATE
+> Task :core:database:bundleLibCompileToJarRelease UP-TO-DATE
+> Task :core:designsystem:bundleLibCompileToJarRelease UP-TO-DATE
+> Task :app:dexBuilderFullDebug
+> Task :app:mergeProjectDexFullDebug
+> Task :app:packageFullDebug
+> Task :app:createFullDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleFullDebug
+> Task :app:javaPreCompileFullRelease UP-TO-DATE
+> Task :core:database:prepareReleaseArtProfile UP-TO-DATE
+> Task :core:designsystem:prepareReleaseArtProfile UP-TO-DATE
+> Task :app:mergeFullReleaseArtProfile UP-TO-DATE
+> Task :core:database:writeReleaseAarMetadata UP-TO-DATE
+> Task :core:designsystem:writeReleaseAarMetadata UP-TO-DATE
+> Task :app:checkFullReleaseAarMetadata UP-TO-DATE
+> Task :app:mapFullReleaseSourceSetPaths UP-TO-DATE
+> Task :app:compileFullReleaseNavigationResources UP-TO-DATE
+> Task :app:mergeFullReleaseResources UP-TO-DATE
+> Task :app:createFullReleaseCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksFullRelease UP-TO-DATE
+> Task :core:database:extractDeepLinksRelease UP-TO-DATE
+> Task :core:database:processReleaseManifest UP-TO-DATE
+> Task :core:designsystem:extractDeepLinksRelease UP-TO-DATE
+> Task :core:designsystem:processReleaseManifest UP-TO-DATE
+> Task :app:processFullReleaseMainManifest UP-TO-DATE
+> Task :app:processFullReleaseManifest UP-TO-DATE
+> Task :app:processFullReleaseManifestForPackage UP-TO-DATE
+> Task :core:database:mapReleaseSourceSetPaths UP-TO-DATE
+> Task :core:database:compileReleaseLibraryResources UP-TO-DATE
+> Task :core:designsystem:mapReleaseSourceSetPaths UP-TO-DATE
+> Task :core:designsystem:compileReleaseLibraryResources UP-TO-DATE
+> Task :app:processFullReleaseResources UP-TO-DATE
+> Task :core:database:bundleLibRuntimeToJarRelease UP-TO-DATE
+> Task :core:designsystem:bundleLibRuntimeToJarRelease UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :core:database:compressReleaseJavaRes UP-TO-DATE
+> Task :core:designsystem:compressReleaseJavaRes UP-TO-DATE
+> Task :app:mergeFullReleaseStartupProfile UP-TO-DATE
+> Task :app:generateFullReleaseAssets UP-TO-DATE
+> Task :core:database:generateReleaseAssets UP-TO-DATE
+> Task :core:database:mergeReleaseAssets UP-TO-DATE
+> Task :core:designsystem:generateReleaseAssets UP-TO-DATE
+> Task :core:designsystem:mergeReleaseAssets UP-TO-DATE
+> Task :app:mergeFullReleaseAssets UP-TO-DATE
+> Task :app:compressFullReleaseAssets UP-TO-DATE
+> Task :app:extractFullReleaseVersionControlInfo UP-TO-DATE
+> Task :core:database:createFullJarRelease UP-TO-DATE
+> Task :core:database:extractProguardFiles UP-TO-DATE
+> Task :core:database:generateReleaseLintModel UP-TO-DATE
+> Task :core:database:prepareLintJarForPublish UP-TO-DATE
+> Task :core:designsystem:createFullJarRelease UP-TO-DATE
+> Task :core:designsystem:extractProguardFiles UP-TO-DATE
+> Task :core:designsystem:generateReleaseLintModel UP-TO-DATE
+> Task :core:designsystem:prepareLintJarForPublish UP-TO-DATE
+> Task :core:database:checkReleaseAarMetadata UP-TO-DATE
+> Task :core:database:extractDeepLinksForAarRelease UP-TO-DATE
+> Task :core:database:extractReleaseAnnotations UP-TO-DATE
+> Task :core:database:mergeReleaseConsumerProguardFiles UP-TO-DATE
+> Task :core:database:mergeReleaseJavaResource UP-TO-DATE
+> Task :core:database:syncReleaseLibJars UP-TO-DATE
+> Task :core:database:bundleReleaseLocalLintAar UP-TO-DATE
+> Task :core:designsystem:checkReleaseAarMetadata UP-TO-DATE
+> Task :core:designsystem:extractDeepLinksForAarRelease UP-TO-DATE
+> Task :core:designsystem:extractReleaseAnnotations UP-TO-DATE
+> Task :core:designsystem:mergeReleaseConsumerProguardFiles UP-TO-DATE
+> Task :core:designsystem:mergeReleaseJavaResource UP-TO-DATE
+> Task :core:designsystem:syncReleaseLibJars UP-TO-DATE
+> Task :core:designsystem:bundleReleaseLocalLintAar UP-TO-DATE
+> Task :core:database:lintVitalAnalyzeRelease UP-TO-DATE
+> Task :core:database:writeReleaseLintModelMetadata UP-TO-DATE
+> Task :core:designsystem:lintVitalAnalyzeRelease UP-TO-DATE
+> Task :core:designsystem:writeReleaseLintModelMetadata UP-TO-DATE
+> Task :core:database:generateReleaseLintVitalModel UP-TO-DATE
+> Task :core:designsystem:generateReleaseLintVitalModel UP-TO-DATE
+> Task :app:collectFullReleaseDependencies UP-TO-DATE
+> Task :app:sdkFullReleaseDependencyData UP-TO-DATE
+> Task :app:writeFullReleaseAppMetadata UP-TO-DATE
+> Task :app:writeFullReleaseSigningConfigVersions UP-TO-DATE
+> Task :app:configureFullReleaseDependencies UP-TO-DATE
+> Task :app:parseFullReleaseIntegrityConfig UP-TO-DATE
+> Task :core:designsystem:checkDebugAarMetadata UP-TO-DATE
+> Task :core:designsystem:extractDebugAnnotations UP-TO-DATE
+> Task :core:designsystem:extractDeepLinksForAarDebug UP-TO-DATE
+> Task :core:designsystem:mergeDebugGeneratedProguardFiles UP-TO-DATE
+> Task :core:designsystem:mergeDebugConsumerProguardFiles UP-TO-DATE
+> Task :core:designsystem:prepareDebugArtProfile UP-TO-DATE
+> Task :core:designsystem:mergeDebugJavaResource UP-TO-DATE
+> Task :core:designsystem:syncDebugLibJars UP-TO-DATE
+> Task :core:designsystem:bundleDebugLocalLintAar UP-TO-DATE
+> Task :core:designsystem:createFullJarDebug UP-TO-DATE
+> Task :core:designsystem:writeDebugLintModelMetadata UP-TO-DATE
+> Task :app:generateDemoDebugAndroidTestLintModel
+> Task :core:designsystem:generateDebugLintModel UP-TO-DATE
+> Task :app:generateDemoDebugLintReportModel
+> Task :app:generateDemoDebugUnitTestLintModel
+> Task :core:designsystem:lintAnalyzeDebug UP-TO-DATE
+> Task :app:compileFullReleaseKotlin
+> Task :app:compileFullReleaseJavaWithJavac UP-TO-DATE
+> Task :app:expandFullReleaseArtProfileWildcards
+> Task :app:mergeFullReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :app:compressFullReleaseJavaRes UP-TO-DATE
+> Task :app:mergeFullReleaseJavaResource UP-TO-DATE
+> Task :app:lintAnalyzeDemoDebug
+> Task :app:minifyFullReleaseWithR8
+> Task :app:produceFullReleaseComposeMapping
+> Task :app:reportFullReleaseComposeMappingErrors
+> Task :app:mergeFullReleaseComposeMapping
+> Task :app:compileFullReleaseArtProfile
+> Task :app:generateFullReleaseLintVitalReportModel
+> Task :app:lintVitalAnalyzeFullRelease
+> Task :app:lintVitalReportFullRelease UP-TO-DATE
+> Task :app:lintVitalFullRelease
+> Task :app:convertShrunkResourcesToBinaryFullRelease UP-TO-DATE
+> Task :app:optimizeFullReleaseResources UP-TO-DATE
+> Task :app:packageFullRelease
+> Task :app:createFullReleaseApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleFullRelease
+> Task :app:buildFullReleasePreBundle
+> Task :app:packageFullReleaseBundle
+> Task :app:signFullReleaseBundle
+> Task :app:produceFullReleaseBundleIdeListingFile
+> Task :app:createFullReleaseBundleListingFileRedirect UP-TO-DATE
+> Task :app:bundleFullRelease
+> Task :app:lintAnalyzeDemoDebugAndroidTest
+> Task :core:designsystem:preDebugAndroidTestBuild UP-TO-DATE
+> Task :core:designsystem:generateDebugAndroidTestLintModel UP-TO-DATE
+> Task :core:designsystem:generateDebugUnitTestLintModel UP-TO-DATE
+> Task :core:designsystem:lintAnalyzeDebugAndroidTest UP-TO-DATE
+> Task :core:designsystem:lintAnalyzeDebugUnitTest UP-TO-DATE
+> Task :core:database:checkDebugAarMetadata UP-TO-DATE
+> Task :core:database:extractDebugAnnotations UP-TO-DATE
+> Task :core:database:extractDeepLinksForAarDebug UP-TO-DATE
+> Task :core:database:mergeDebugGeneratedProguardFiles UP-TO-DATE
+> Task :core:database:mergeDebugConsumerProguardFiles UP-TO-DATE
+> Task :core:database:prepareDebugArtProfile UP-TO-DATE
+> Task :core:database:mergeDebugJavaResource UP-TO-DATE
+> Task :core:database:syncDebugLibJars UP-TO-DATE
+> Task :core:database:bundleDebugLocalLintAar UP-TO-DATE
+> Task :core:database:createFullJarDebug UP-TO-DATE
+> Task :core:database:writeDebugLintModelMetadata UP-TO-DATE
+> Task :app:generateFullDebugAndroidTestLintModel
+> Task :core:database:generateDebugLintModel UP-TO-DATE
+> Task :app:generateFullDebugLintReportModel
+> Task :app:generateFullDebugUnitTestLintModel
+> Task :core:database:lintAnalyzeDebug UP-TO-DATE
+> Task :app:lintAnalyzeDemoDebugUnitTest
+
+> Task :app:lintReportDemoDebug
+Wrote HTML report to file:///Users/krystiangaleczka/Documents/Chatra/android/app/build/reports/lint-results-demoDebug.html
+Wrote SARIF report to file:///Users/krystiangaleczka/Documents/Chatra/android/app/build/reports/lint-results-demoDebug.sarif
+
+> Task :app:lintDemoDebug
+> Task :app:lintAnalyzeFullDebugAndroidTest
+> Task :app:lintAnalyzeFullDebugUnitTest
+> Task :core:database:preDebugAndroidTestBuild UP-TO-DATE
+> Task :core:database:generateDebugAndroidTestLintModel UP-TO-DATE
+> Task :core:database:preDebugUnitTestBuild UP-TO-DATE
+> Task :core:database:generateDebugUnitTestLintModel UP-TO-DATE
+> Task :core:database:lintAnalyzeDebugAndroidTest UP-TO-DATE
+> Task :core:database:lintAnalyzeDebugUnitTest UP-TO-DATE
+> Task :app:lintAnalyzeFullDebug
+
+> Task :app:lintReportFullDebug
+Wrote HTML report to file:///Users/krystiangaleczka/Documents/Chatra/android/app/build/reports/lint-results-fullDebug.html
+Wrote SARIF report to file:///Users/krystiangaleczka/Documents/Chatra/android/app/build/reports/lint-results-fullDebug.sarif
+
+> Task :app:lintFullDebug
+
+[Incubating] Problems report is available at: file:///Users/krystiangaleczka/Documents/Chatra/android/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 4m 10s
+387 actionable tasks: 52 executed, 335 up-to-date
+Configuration cache entry reused.

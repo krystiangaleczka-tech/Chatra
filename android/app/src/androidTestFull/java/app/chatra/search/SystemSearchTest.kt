@@ -43,6 +43,13 @@ class SystemSearchTest {
         val first=results(engine,q);assertEquals(40,first.hits.size);assertNotNull(first.next)
         val next=results(engine,q.copy(after=first.next));assertEquals(40,next.hits.size)
         assertTrue(first.hits.map { it.message.ref }.intersect(next.hits.map { it.message.ref }.toSet()).isEmpty())
+        val timings = List(40) { index ->
+            val began = android.os.SystemClock.elapsedRealtimeNanos()
+            val page = results(engine, q.copy(text = if (index % 2 == 0) "pacz lodz" else "wiadom"))
+            assertEquals(40, page.hits.size)
+            (android.os.SystemClock.elapsedRealtimeNanos() - began) / 1_000_000.0
+        }.sorted()
+        android.util.Log.i("ChatraSearchQA", "QUERY_50000_SAMPLES=${timings.size}:P50_MS=${timings[19]}:P95_MS=${timings[37]}:P99_MS=${timings[39]}")
         assertTrue(first.hits.all { searchTermRanges(it.message.body,"lodz").isNotEmpty() })
         assertTrue(results(engine,q.copy(sender=ConversationId("b"),content=SearchContent.Images)).hits.isEmpty())
         assertEquals(40,results(engine,q.copy(sender=ConversationId("a"),content=SearchContent.Images)).hits.size)

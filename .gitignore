@@ -1,2 +1,6 @@
 docs/implementacja_android/CH002_Android/run2/
 /build/ch006/
+backend/.venv/
+backend/.pytest_cache/
+__pycache__/
+.DS_Store

@@ -1,0 +1,20 @@
+{
+  "checkedAtUtc": "2026-11-14T00:30:06.099610+00:00",
+  "payloadSha256": "a6fd32672d6dd841d96983f7ed152360d4f1116498e07dec90f1af3e5323885a",
+  "passed": true,
+  "scope": "Live carrier SMS reception by Chatra QA, exact payload and one inbox copy",
+  "providerMetadata": "Row: 0 _id=1408, date=1794616303678, type=1, creator=app.chatra.qa",
+  "outcome": "verified",
+  "roleRestored": true,
+  "permissionsAfter": {
+    "READ_SMS": false,
+    "RECEIVE_SMS": false,
+    "RECEIVE_MMS": false,
+    "RECEIVE_WAP_PUSH": false,
+    "SEND_SMS": false,
+    "READ_CONTACTS": false,
+    "READ_PHONE_STATE": false,
+    "POST_NOTIFICATIONS": false
+  },
+  "permissionsRestored": true
+}

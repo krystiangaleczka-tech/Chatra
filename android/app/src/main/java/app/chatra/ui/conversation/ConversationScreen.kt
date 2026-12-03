@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
@@ -36,6 +39,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.semantics.heading
+import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.gestures.scrollBy
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.chatra.core.designsystem.background.Backgrounds
@@ -71,6 +83,7 @@ import app.chatra.core.designsystem.icon.Icon
 import app.chatra.core.designsystem.theme.ChatraType
 import app.chatra.core.designsystem.theme.ChatraColors
 import app.chatra.core.designsystem.theme.chatraText
+import app.chatra.core.designsystem.theme.cssBorder
 import app.chatra.core.model.DeliveryStatus
 import app.chatra.core.model.Direction
 import app.chatra.core.model.Message
@@ -97,6 +110,7 @@ fun ConversationScreen(
     onExtras: () -> Unit,
     onPickSim: () -> Unit,
     target: app.chatra.core.model.MessageRef? = null,
+    onMedia: (app.chatra.core.model.AttachmentId) -> Unit = {},
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val chrome = LocalChrome.current
@@ -106,32 +120,63 @@ fun ConversationScreen(
     val savedDrafts by model.savedDrafts.collectAsStateWithLifecycle()
     var draftPicker by remember { mutableStateOf(false) }
     var composerHeight by remember { mutableIntStateOf(0) }
-    val top = chrome.top(50.dp) + (ContentTop - 50).dp
+    var headerHeight by remember { mutableIntStateOf(48) }
+    val top = maxOf(chrome.top(50.dp) + (ContentTop - 50).dp, chrome.top(50.dp) + headerHeight.dp + 10.dp)
     val bottom = maxOf(chrome.bottom(26.dp) + (ContentBottom - 26).dp, chrome.bottom(26.dp) + composerHeight.dp + 12.dp)
     ChatraScreen(
         Backgrounds.Conversation,
         floating = {
-            Header(state, { model.leave(onBack) }, onDetails, Modifier.align(Alignment.TopStart).padding(top = chrome.top(50.dp), start = 12.dp, end = 12.dp))
+            Header(state, { model.leave(onBack) }, onDetails, Modifier.align(Alignment.TopStart).padding(top = chrome.top(50.dp), start = 12.dp, end = 12.dp).onSizeChanged { headerHeight = (it.height / density).toInt() })
             Composer(state, model, onExtras, onPickSim, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = chrome.bottom(26.dp)).onSizeChanged { composerHeight = (it.height / density).toInt() })
         },
     ) {
         val list = rememberLazyListState()
-        val rows = remember(state.messages) { buildRows(state.messages) }
-        LaunchedEffect(list, rows, lifecycle) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        // CH070: migawka pierwszej nieprzeczytanej przy otwarciu (bez celu z wyszukiwania lub galerii).
+        var unreadKey by rememberSaveable(target) { mutableStateOf<String?>(null) }
+        var unreadCount by rememberSaveable(target) { mutableIntStateOf(0) }
+        var unreadResolved by rememberSaveable(target) { mutableStateOf(target != null) }
+        var unreadPositioned by rememberSaveable(target) { mutableStateOf(target != null) }
+        var unreadPages by rememberSaveable(target) { mutableIntStateOf(0) }
+        LaunchedEffect(state.summary, state.messages, state.hasOlder, state.history) {
+            val summary = state.summary
+            if (unreadResolved || summary == null || state.history != app.chatra.core.model.HistoryStatus.Ready) return@LaunchedEffect
+            when (val anchor = unreadAnchor(state.messages, summary.unreadCount, state.hasOlder, unreadPages)) {
+                UnreadAnchor.LoadOlder -> { unreadPages++; model.loadOlder() }
+                UnreadAnchor.None -> { unreadResolved = true; unreadPositioned = true }
+                is UnreadAnchor.At -> { unreadKey = "m-${anchor.ref}"; unreadCount = anchor.count; unreadResolved = true }
+            }
+        }
+        val rows = remember(state.messages, unreadKey, unreadCount) { buildRows(state.messages, unreadKey, unreadCount) }
+        val reversedRows = remember(rows) { rows.asReversed() }
+        val messagesByKey = remember(rows) { rows.filterIsInstance<Row.Bubble>().associate { it.key to it.message } }
+        var targetDismissed by rememberSaveable(target) { mutableStateOf(false) }
+        val activeTarget = target.takeUnless { targetDismissed }
+        var anchored by rememberSaveable(target) { mutableStateOf(false) }
+        val missingTarget = activeTarget != null && state.summary != null && !state.busy && !state.hasOlder &&
+            state.history == app.chatra.core.model.HistoryStatus.Ready && reversedRows.none { it is Row.Bubble && it.message.ref == activeTarget }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val dividerIndex = remember(reversedRows) { reversedRows.indexOfFirst { it is Row.UnreadDivider } }
+        LaunchedEffect(unreadResolved, unreadPositioned, dividerIndex) {
+            if (!unreadResolved || unreadPositioned || dividerIndex < 0) return@LaunchedEffect
+            snapshotFlow { list.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
+            if (!dividerFullyVisible(list, dividerIndex)) scrollDividerToTop(list, dividerIndex)
+            unreadPositioned = true
+        }
+        val readyToMark = if (activeTarget == null) unreadPositioned else anchored && !missingTarget
+        LaunchedEffect(list, reversedRows, lifecycle, activeTarget, anchored, missingTarget, readyToMark) {
+            if (readyToMark) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 snapshotFlow {
                     val layout = list.layoutInfo
                     val viewport = layout.viewportEndOffset - layout.viewportStartOffset
                     layout.visibleItemsInfo.filter { viewport > 0 && minOf(it.offset + it.size, layout.viewportEndOffset) - maxOf(it.offset, layout.viewportStartOffset) >= minOf(it.size, viewport / 2) }
-                        .mapNotNull { (rows.asReversed().getOrNull(it.index) as? Row.Bubble)?.message }
+                        .mapNotNull { messagesByKey[it.key] }
                         .filter { it.direction == Direction.Incoming }.map { it.ref }.toSet()
                 }.distinctUntilChanged().collect { if (it.isNotEmpty()) model.onShown(it) }
             }
         }
-        var anchored by remember(target) { androidx.compose.runtime.mutableStateOf(false) }
-        LaunchedEffect(target, rows) {
-            if (target != null && !anchored) {
-                val index = rows.asReversed().indexOfFirst { it is Row.Bubble && it.message.ref == target }
+        LaunchedEffect(activeTarget, reversedRows, state.hasOlder) {
+            if (activeTarget != null && !anchored) {
+                val index = reversedRows.indexOfFirst { it is Row.Bubble && it.message.ref == activeTarget }
                 if (index >= 0) { list.scrollToItem(index); anchored = true }
                 else if (state.hasOlder) model.loadOlder()
             }
@@ -144,10 +189,36 @@ fun ConversationScreen(
             verticalArrangement = Arrangement.spacedBy(if (app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.compact) 3.dp else 6.dp, Alignment.Bottom),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
         ) {
-            items(rows.asReversed(), key = { it.key }) { row -> RowContent(row, state, model) }
+            if (missingTarget) item("missing-source") {
+                Column {
+                    BasicText("Wiadomość źródłowa jest niedostępna. Mogła zostać usunięta.", style = ChatraType.Preview)
+                    app.chatra.ui.common.TextAction("Pokaż najnowsze", {
+                        scope.launch { list.scrollToItem(0); targetDismissed = true }
+                    }, Modifier.heightIn(min = 48.dp))
+                }
+            }
+            // CH071: skrót lub powiadomienie mogą wskazywać rozmowę, której już nie ma.
+            if (state.history == app.chatra.core.model.HistoryStatus.Ready && state.summary == null && !state.busy) item("unavailable") {
+                Column {
+                    BasicText("Ta rozmowa jest niedostępna. Mogła zostać przeniesiona do kosza albo usunięta.", style = ChatraType.Preview)
+                    app.chatra.ui.common.TextAction("Wróć do skrzynki", { model.leave(onBack) }, Modifier.heightIn(min = 48.dp))
+                }
+            }
+            items(reversedRows, key = { it.key }) { row -> RowContent(row, state, model, onMedia) }
             if (state.summary?.blocked == true) item("blocked") { BasicText("Nadawca zablokowany lokalnie. Historia zachowana, powiadomienia wyłączone. Odblokuj w szczegółach rozmowy lub ustawieniach.", style = ChatraType.Preview) }
             if (nativeDrafts) item("drafts") { app.chatra.ui.common.TextAction("Szkice", { draftPicker = true }) }
             if (state.hasOlder) item("older") { app.chatra.ui.common.TextAction("Wczytaj wcześniejsze wiadomości", model::loadOlder) }
+        }
+        val dividerAbove by remember(list, dividerIndex) {
+            androidx.compose.runtime.derivedStateOf {
+                val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                dividerIndex >= 0 && last in 0 until dividerIndex
+            }
+        }
+        if (unreadPositioned && dividerAbove) {
+            GlassSurface(GlassStyles.DayChip, RoundedCornerShape(18.dp), Modifier.align(Alignment.TopCenter).padding(top = top + 6.dp)) {
+                app.chatra.ui.common.TextAction("Pierwsza nieprzeczytana ↑", { scope.launch { scrollDividerToTop(list, dividerIndex) } }, Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp))
+            }
         }
     }
     if (draftPicker) {
@@ -160,10 +231,11 @@ fun ConversationScreen(
 private sealed interface Row {
     val key: String
     data class Day(val date: LocalDate, val first: Boolean) : Row { override val key = "day-$date" }
+    data class UnreadDivider(val count: Int) : Row { override val key = "unread-divider" }
     data class Bubble(val message: Message, val showStatus: Boolean) : Row { override val key = "m-${message.ref}" }
 }
 
-private fun buildRows(messages: List<Message>): List<Row> {
+private fun buildRows(messages: List<Message>, unreadKey: String? = null, unreadCount: Int = 0): List<Row> {
     val out = mutableListOf<Row>()
     var day: LocalDate? = null
     messages.forEachIndexed { i, m ->
@@ -172,6 +244,7 @@ private fun buildRows(messages: List<Message>): List<Row> {
             out += Row.Day(d, day == null)
             day = d
         }
+        if (unreadKey != null && "m-${m.ref}" == unreadKey) out += Row.UnreadDivider(unreadCount)
         val next = messages.getOrNull(i + 1)
         // Status pod ostatnią wysłaną w ciągu o tym samym stanie (jak na planszy).
         val show = m.direction == Direction.Outgoing && (next == null || next.direction == Direction.Incoming || next.status != m.status)
@@ -181,16 +254,23 @@ private fun buildRows(messages: List<Message>): List<Row> {
 }
 
 @Composable
-private fun RowContent(row: Row, state: ConversationState, model: ConversationViewModel) {
+private fun RowContent(row: Row, state: ConversationState, model: ConversationViewModel, onMedia: (app.chatra.core.model.AttachmentId) -> Unit) {
     when (row) {
+        is Row.UnreadDivider -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.weight(1f).height(1.dp).background(ChatraColors.Accent.copy(alpha = .5f)))
+            BasicText(unreadLabel(row.count).replaceFirstChar { it.uppercase() }, style = chatraText(12f, 700, color = ChatraColors.Accent))
+            Box(Modifier.weight(1f).height(1.dp).background(ChatraColors.Accent.copy(alpha = .5f)))
+        }
         is Row.Day -> Box(Modifier.fillMaxWidth().padding(top = if (row.first) 0.dp else 6.dp), contentAlignment = Alignment.Center) {
             GlassSurface(GlassStyles.DayChip, RoundedCornerShape(12.dp)) {
                 BasicText(formatDaySeparator(row.date, LocalClock.current), Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = chatraText(12f, 600, color = ChatraColors.TextTertiary))
             }
         }
         is Row.Bubble -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            MessageBubble(row.message)
-            if (row.message.hd == null) row.message.attachments.forEach { app.chatra.ui.common.ProviderThumbnail(it) }
+            MessageBubble(row.message, onMedia)
+            if (row.message.hd == null) Box(Modifier.fillMaxWidth(), contentAlignment = if (row.message.direction == Direction.Incoming) Alignment.CenterStart else Alignment.CenterEnd) {
+                AttachmentCollage(row.message.attachments, onMedia)
+            }
             if (row.showStatus || row.message.status in setOf(DeliveryStatus.Failed, DeliveryStatus.PendingUndo, DeliveryStatus.Uncertain, DeliveryStatus.PartiallySent)) {
                 Status(row.message, state, model)
             }
@@ -198,29 +278,73 @@ private fun RowContent(row: Row, state: ConversationState, model: ConversationVi
     }
 }
 
+/**
+ * CH071: długie przytrzymanie dymka z tekstem — kopiowanie (oznaczone jako poufne dla schowka)
+ * i udostępnienie przez Sharesheet tylko tej jednej wiadomości.
+ */
 @Composable
-private fun MessageBubble(m: Message) {
+private fun Modifier.messageActions(m: Message): Modifier {
+    if (m.body.isEmpty()) return this
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    if (menu) app.chatra.ui.common.ChoiceDialog("Wiadomość", listOf("Kopiuj tekst", "Udostępnij…"), { choice ->
+        when (choice) {
+            0 -> copyMessage(context, m.body)
+            1 -> runCatching {
+                context.startActivity(android.content.Intent.createChooser(
+                    android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, m.body),
+                    "Udostępnij wiadomość",
+                ))
+            }
+        }
+    }, { menu = false })
+    return this
+        .pointerInput(m.ref) { detectTapGestures(onLongPress = { menu = true }) }
+        .semantics {
+            onLongClick("Działania wiadomości") { menu = true; true }
+            customActions = listOf(
+                CustomAccessibilityAction("Kopiuj tekst") { copyMessage(context, m.body); true },
+                CustomAccessibilityAction("Udostępnij wiadomość") { menu = true; true },
+            )
+        }
+}
+
+private fun copyMessage(context: android.content.Context, text: String) {
+    val clip = android.content.ClipData.newPlainText("Wiadomość", text)
+    // Kody i treści SMS nie pojawiają się w podglądzie schowka (Android 13+).
+    clip.description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
+    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
+}
+
+@Composable
+private fun MessageBubble(m: Message, onMedia: (app.chatra.core.model.AttachmentId) -> Unit) {
+    val square = app.chatra.ui.appearance.LocalConversationStyle.current?.bubbles == app.chatra.core.model.BubbleStyle.SoftSquare
+    val radius = if (square) 12.dp else 20.dp
+    val tail = if (square) 4.dp else 6.dp
     val incoming = m.direction == Direction.Incoming
+    val border = cssBorder()
+    val errorBorder = cssBorder(1.5f)
     Box(Modifier.fillMaxWidth(), contentAlignment = if (incoming) Alignment.CenterStart else Alignment.CenterEnd) {
         when {
-            m.hd != null -> HdCard(m)
-            incoming -> GlassSurface(GlassStyles.Bubble, RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp), Modifier.widthIn(max = 270.dp), shadows = listOf(Shadows.Bubble)) {
-                BasicText(m.body, Modifier.padding(horizontal = 14.dp, vertical = 9.dp), style = chatraText(16f, lineHeight = 21f))
+            m.hd != null -> HdCard(m, onMedia)
+            incoming -> GlassSurface(GlassStyles.Bubble, RoundedCornerShape(radius, radius, radius, tail), Modifier.widthIn(max = 298.dp + border * 2).messageActions(m), shadows = listOf(Shadows.Bubble)) {
+                BasicText(m.body, Modifier.padding(horizontal = 14.dp + border, vertical = 9.dp + border), style = chatraText(16f, lineHeight = 21f))
             }
             m.status == DeliveryStatus.Failed -> {
-                val shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)
+                val shape = RoundedCornerShape(radius, radius, tail, radius)
                 BasicText(
                     m.body,
-                    Modifier.widthIn(max = 270.dp).clip(shape).background(ChatraColors.white(0.7f)).border(1.5.dp, ChatraColors.Error, shape)
-                        .padding(horizontal = 14.5.dp, vertical = 9.5.dp),
+                    Modifier.widthIn(max = 296.dp + errorBorder * 2).messageActions(m).clip(shape).background(ChatraColors.white(0.7f)).border(errorBorder, ChatraColors.Error, shape)
+                        .padding(horizontal = 13.dp + errorBorder, vertical = 8.dp + errorBorder),
                     style = chatraText(16f, lineHeight = 21f),
                 )
             }
             else -> {
-                val shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)
+                val shape = RoundedCornerShape(radius, radius, tail, radius)
                 BasicText(
                     m.body,
-                    Modifier.widthIn(max = 270.dp)
+                    Modifier.widthIn(max = 298.dp)
+                        .messageActions(m)
                         .alpha(if (m.status == DeliveryStatus.PendingUndo) 0.62f else 1f)
                         .then(if (m.status == DeliveryStatus.PendingUndo) Modifier else Modifier.cssShadow(shape, Shadows.BubbleOut))
                         .clip(shape).background(ChatraColors.Accent)
@@ -235,9 +359,9 @@ private fun MessageBubble(m: Message) {
 
 /** Karta HD szerokości 248: trzy miniatury (+N), plakietka „HD” w wadze 700 (G01). */
 @Composable
-private fun HdCard(m: Message) {
+private fun HdCard(m: Message, onMedia: (app.chatra.core.model.AttachmentId) -> Unit) {
     val hd = m.hd ?: return
-    if (hd.envelopeId != null) { LiveHdCard(m); return }
+    if (hd.envelopeId != null) { LiveHdCard(m, onMedia); return }
     val tiles = listOf(
         Triple(Color(0xFFF3C6A8), Color(0xFFC98E7A), RoundedCornerShape(16.dp, 6.dp, 6.dp, 6.dp)),
         Triple(Color(0xFFA9C7E8), Color(0xFF6C8FB8), RoundedCornerShape(6.dp)),
@@ -252,6 +376,7 @@ private fun HdCard(m: Message) {
                     Box(
                         Modifier.weight(1f).height(76.dp).clip(shape)
                             .drawGradient(150f, a, b)
+                            .pressable({ m.attachments.getOrNull(i)?.id?.let(onMedia) })
                             .semantics { role = Role.Image; contentDescription = label },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -275,7 +400,7 @@ private fun HdCard(m: Message) {
 }
 
 @Composable
-private fun LiveHdCard(m: Message) {
+private fun LiveHdCard(m: Message, onMedia: (app.chatra.core.model.AttachmentId) -> Unit) {
     val hd = m.hd ?: return
     val container = app.chatra.ui.LocalContainer.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -315,31 +440,7 @@ private fun LiveHdCard(m: Message) {
                 }
                 app.chatra.ui.common.TextAction(if (hd.stage == "AVAILABLE") "Pobierz pliki" else "Ponów pobieranie", ::download, enabled = !busy)
             }
-            if (m.attachments.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                m.attachments.take(3).forEachIndexed { index, attachment ->
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp))) {
-                        app.chatra.ui.common.ProviderThumbnail(attachment.copy(label = "Plik HD ${index + 1}"), height = 76.dp, showLabel = false)
-                        if (index == 2 && m.attachments.size > 3) BasicText("+${m.attachments.size - 3}",
-                            Modifier.align(Alignment.BottomEnd).background(ChatraColors.TextPrimary).padding(4.dp),
-                            style = chatraText(14f, 700, color = Color.White))
-                    }
-                }
-            }
-            m.attachments.forEachIndexed { index, attachment ->
-                app.chatra.ui.common.TextAction("Otwórz plik ${index + 1}", {
-                    scope.launch {
-                        try {
-                            val item = container.gallery?.readable(attachment.id) ?: error("file_unavailable")
-                            val uri = android.net.Uri.parse(item.uri)
-                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-                                setDataAndType(uri, item.mime)
-                                clipData = android.content.ClipData.newUri(context.contentResolver, "Załącznik HD", uri)
-                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            })
-                        } catch (_: Exception) { error = "Plik lub aplikacja do jego obsługi są niedostępne." }
-                    }
-                })
-            }
+            AttachmentCollage(m.attachments, onMedia)
             error?.let { BasicText(it, style = ChatraType.Preview) }
         }
     }
@@ -457,13 +558,13 @@ private fun Header(state: ConversationState, onBack: () -> Unit, onDetails: () -
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassCircleButton(ChatraIcons.ChevronLeft, "Wróć do rozmów", onBack, strokeWidth = 2.2f)
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            if (s != null) GlassSurface(GlassStyles.Control, RoundedCornerShape(24.dp), Modifier.height(48.dp), shadows = listOf(Shadows.Control)) {
-                Row(Modifier.fillMaxHeight().padding(start = 5.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (s != null) GlassSurface(GlassStyles.Control, RoundedCornerShape(24.dp), Modifier.heightIn(min = 48.dp), shadows = listOf(Shadows.Control)) {
+                Row(Modifier.heightIn(min = 48.dp).padding(start = 5.dp, end = 16.dp, top = 5.dp, bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                     val (content, tone) = avatarFor(s)
                     Avatar(content, tone, 38.dp, chatraText(14f, 600), 18.dp)
-                    Column {
-                        BasicText(s.title, style = chatraText(15f, 600, 19f), maxLines = 1)
-                        BasicText(subtitle(s), style = chatraText(11f, lineHeight = 14f, color = ChatraColors.TextTertiary), maxLines = 1)
+                    Column(Modifier.weight(1f, fill = false)) {
+                        BasicText(s.title, style = chatraText(15f, 600, 19f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        BasicText(subtitle(s), style = chatraText(11f, lineHeight = 14f, color = ChatraColors.TextTertiary))
                     }
                 }
             }
@@ -480,8 +581,14 @@ private fun subtitle(s: app.chatra.core.model.ConversationSummary): String = whe
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun Composer(state: ConversationState, model: ConversationViewModel, onExtras: () -> Unit, onPickSim: () -> Unit, modifier: Modifier) {
     val reference = LocalContainer.current.referenceFrame
+    var editorText by remember(model) { mutableStateOf(state.text) }
+    LaunchedEffect(model, state.text) {
+        // Combined UI state can arrive after a newer keystroke has already updated the draft.
+        if (state.text == model.currentText) editorText = state.text
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!reference) {
             state.error?.let { BasicText(it, style = chatraText(13f, color = ChatraColors.ErrorText)) }
@@ -490,9 +597,8 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, onE
             if (state.text.length > 16384) BasicText("Wiadomość jest zbyt długa. Podziel ją przed wysłaniem.", style = chatraText(13f, color = ChatraColors.ErrorText))
             app.chatra.ui.settings.PermissionPrompt(app.chatra.platform.AccessFeature.Sms)
         }
-        Row(Modifier.fillMaxWidth().padding(start = 52.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth().padding(start = 52.dp, end = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             SimChip(state.sim, onPickSim)
-            Spacer(Modifier.weight(1f))
             if (state.counterEnabled && state.text.isNotEmpty() && state.summary?.isGroupMms != true) {
                 // Fixture S03 zachowuje literalny, błędny licznik ze wzorca (CH006, wyjątek).
                 val label = if (reference && state.text == "Kupię kwiaty dla Ani") "21/160 · 1 SMS" else state.counter.label
@@ -506,10 +612,11 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, onE
                 Row(Modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val name = state.summary?.title.orEmpty()
                     Box(Modifier.weight(1f)) {
-                        if (state.text.isEmpty()) BasicText("Wiadomość SMS", style = chatraText(16f, color = ChatraColors.TextSecondary))
+                        if (editorText.isEmpty()) BasicText("Wiadomość SMS", style = chatraText(16f, color = ChatraColors.TextSecondary))
                         BasicTextField(
-                            state.text, model::onText,
+                            editorText, { model.onText(it); editorText = model.currentText },
                             Modifier.fillMaxWidth().semantics { contentDescription = "Wiadomość SMS do $name" },
+                            readOnly = state.busy,
                             textStyle = chatraText(16f),
                             cursorBrush = SolidColor(ChatraColors.Accent),
                             maxLines = 6,
@@ -536,13 +643,29 @@ private fun SimChip(choice: SimChoice, onPick: () -> Unit) {
     }
     GlassSurface(
         GlassStyles.SimChip, RoundedCornerShape(16.dp),
-        Modifier.height(32.dp).semantics { role = Role.Button; contentDescription = "Wyślij z karty $label, zmień" }.pressable(onPick),
+        Modifier.heightIn(min = 32.dp).semantics { role = Role.Button; contentDescription = "Wyślij z karty $label, zmień" }.pressable(onPick),
     ) {
-        Row(Modifier.fillMaxHeight().padding(start = 8.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 32.dp).padding(start = 8.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(ChatraIcons.Sim, 16.dp, ChatraColors.TextPrimary, 1.9f)
-            BasicText(label, style = chatraText(13f, 600))
+            BasicText(label, Modifier.weight(1f, fill = false), style = chatraText(13f, 600))
             Icon(ChatraIcons.ChevronDown, 14.dp, ChatraColors.TextPrimary, 2.2f)
         }
     }
 }
 
+
+
+private fun dividerFullyVisible(list: androidx.compose.foundation.lazy.LazyListState, index: Int): Boolean {
+    val info = list.layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
+    return item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset
+}
+
+/** Lista jest odwrócona: scrollToItem kładzie separator na dole, a przewinięcie wstecz unosi go pod nagłówek. */
+private suspend fun scrollDividerToTop(list: androidx.compose.foundation.lazy.LazyListState, index: Int) {
+    list.scrollToItem(index)
+    val info = list.layoutInfo
+    val size = info.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: 0
+    val viewport = info.viewportEndOffset - info.viewportStartOffset
+    list.scrollBy(-(viewport - size).coerceAtLeast(0).toFloat())
+}

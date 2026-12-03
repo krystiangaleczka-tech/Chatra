@@ -143,8 +143,10 @@ class SystemHistory(
     private suspend fun indexMmsParts(ref: IndexRef) {
         requireRead()
         val parts = mutableListOf<MediaRef>()
-        resolver.query(Uri.parse("content://mms/${ref.providerId}/part"), arrayOf("_id", "ct", "name", "cl"), null, null, null)?.use { c ->
-            while (c.moveToNext()) if (c.str("ct").let { it.startsWith("image/") || it.startsWith("video/") || it.startsWith("audio/") || it == "application/pdf" }) {
+        resolver.query(Uri.parse("content://mms/${ref.providerId}/part"), arrayOf("_id", "ct", "name", "cl", "_data"), null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val mime = c.str("ct").lowercase(java.util.Locale.ROOT)
+                if (mime.isBlank() || mime == "application/smil" || mime.startsWith("text/") && c.str("_data").isBlank()) continue
                 val id = c.long("_id")
                 parts += MediaRef(id, messageId = ref.providerId, conversationId = ref.conversationId, mimeType = c.str("ct"), label = c.str("name").ifBlank { c.str("cl").ifBlank { "Załącznik MMS" } }, contentUri = "content://mms/part/$id")
             }

@@ -995,7 +995,12 @@
         "CH069",
         "CH070"
       ],
-      "description": "Wykonanie: obrazy S01–S10 w warunkach CH002, overlay 50 procent, heatmapa i pomiary obszarów ROI. Sprawdzić typografię, linebreak, stroke ikon, box sizing, gradienty, szkło i dock. Osobny przegląd renderowania GPU na urządzeniu. Zarejestrować i poprawić odchyłki; golden nie aktualizuje się automatycznie.\n\nOdbiór: każdy ekran spełnia kontrakt 1 do 1, wyjątki tylko jawnie uzgodnione. Weryfikacja: podpisany raport z 10 par obrazów i brakiem nieprzejrzanych masek; osobny test 360/430 dp i dużego fontu.\n\nUzupełnienie UX 29.10.2026: Poza obowiązkowym porównaniem 10 wzorców dodać wizualny przegląd nowych podwidoków CH065–CH070 jako osobnych ekranów, bez narzucania im fałszywego kryterium 1:1 wobec nieistniejącego wzorca.\n\nOdbiór rozszerzony: Galeria, karta kontaktu, lokalny wygląd i gesty mają zatwierdzone referencje UX; wzorce S01–S10 nie zostały potajemnie zmienione."
+      "description": "Wykonanie: obrazy S01–S10 w warunkach CH002, overlay 50 procent, heatmapa i pomiary obszarów ROI. Sprawdzić typografię, linebreak, stroke ikon, box sizing, gradienty, szkło i dock. Osobny przegląd renderowania GPU na urządzeniu. Zarejestrować i poprawić odchyłki; golden nie aktualizuje się automatycznie.\n\nOdbiór: każdy ekran spełnia kontrakt 1 do 1, wyjątki tylko jawnie uzgodnione. Weryfikacja: podpisany raport z 10 par obrazów i brakiem nieprzejrzanych masek; osobny test 360/430 dp i dużego fontu.\n\nUzupełnienie UX 29.10.2026: Poza obowiązkowym porównaniem 10 wzorców dodać wizualny przegląd nowych podwidoków CH065–CH070 jako osobnych ekranów, bez narzucania im fałszywego kryterium 1:1 wobec nieistniejącego wzorca.\n\nOdbiór rozszerzony: Galeria, karta kontaktu, lokalny wygląd i gesty mają zatwierdzone referencje UX; wzorce S01–S10 nie zostały potajemnie zmienione.",
+      "execution_status": "in_progress_visual_audit_pending_unlocked_device",
+      "review_note": "Bazowe porównanie 10 ekranów × 2 i 161 ROI, poprawki układów oraz narzędzia gotowe. Nowe obrazy, GPU, zatwierdzenie UX i zgodność 1 do 1 wymagają dalszego odbioru.",
+      "evidence_files": [
+        "docs/implementacja_android/CH055_Audyt_wizualny.md"
+      ]
     },
     {
       "id": "CH056",
@@ -1014,7 +1019,14 @@
         "CH030",
         "CH032"
       ],
-      "description": "Wykonanie: macierz fizycznych telefonów/SIM/operatorów z CH001. SMS/MMS w obu kierunkach, długie, Unicode i grupowe, z dwiema kartami SIM, roaming, dane/APN i tryb samolotowy. Potwierdzić kody błędów oraz zachowanie zmiany roli domyślnej. Numery testowe za zgodą ich właścicieli.\n\nOdbiór: raport dostarczenia i odbioru oraz lista wspieranych konfiguracji; brak uznania emulatora za dowód MMS. Weryfikacja: zapis wersji OS/operatora i wyników dla każdej kombinacji, regresja po poprawkach."
+      "description": "Wykonanie: macierz fizycznych telefonów/SIM/operatorów z CH001. SMS/MMS w obu kierunkach, długie, Unicode i grupowe, z dwiema kartami SIM, roaming, dane/APN i tryb samolotowy. Potwierdzić kody błędów oraz zachowanie zmiany roli domyślnej. Numery testowe za zgodą ich właścicieli.\n\nOdbiór: raport dostarczenia i odbioru oraz lista wspieranych konfiguracji; brak uznania emulatora za dowód MMS. Weryfikacja: zapis wersji OS/operatora i wyników dla każdej kombinacji, regresja po poprawkach.",
+      "execution_status": "in_progress_orange_a15_sms_mms_both_directions_verified",
+      "review_note": "Na A15/Orange zaliczono SMS krótki, Unicode i długi z DELIVERED, harmonogram oraz SMS i zdjęcie MMS w obu kierunkach. Bezpośredni odbiór przez Chatrę potwierdza zgodny tekst i jedną kopię. Inni operatorzy, dwa SIM, grupy i awarie sieci pozostają otwarte.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/CH056_CH065_Android/a15-live-incoming.json",
+        "docs/implementacja_android/CH056_CH065_Android/a15-live-incoming-mms.json"
+      ]
     },
     {
       "id": "CH057",
@@ -1029,7 +1041,12 @@
         "CH036",
         "CH037"
       ],
-      "description": "Wykonanie: zabicie procesu, restart, force stop, Doze, brak odblokowania, cofnięcie roli/alarmów, utrata SIM, zmiana daty/strefy/DST. Kontrolowany wyścig cancel/dispatch i edit/alarm. Granice spóźnienia 59/60/61 min i odzyskanie łączności.\n\nOdbiór: brak niejawnego ponowienia przy niepewności i brak wysyłki po skutecznym anulowaniu; zaległości trafiają do właściwej polityki. Weryfikacja: rejestrowane zdarzenia z correlationId bez treści oraz porównanie liczby rzeczywistych wiadomości."
+      "description": "Wykonanie: zabicie procesu, restart, force stop, Doze, brak odblokowania, cofnięcie roli/alarmów, utrata SIM, zmiana daty/strefy/DST. Kontrolowany wyścig cancel/dispatch i edit/alarm. Granice spóźnienia 59/60/61 min i odzyskanie łączności.\n\nOdbiór: brak niejawnego ponowienia przy niepewności i brak wysyłki po skutecznym anulowaniu; zaległości trafiają do właściwej polityki. Weryfikacja: rejestrowane zdarzenia z correlationId bez treści oraz porównanie liczby rzeczywistych wiadomości.",
+      "execution_status": "in_progress_native_alarm_faults_verified",
+      "review_note": "Doze, restart i force stop zaliczone w emulatorze, jeden zaplanowany SMS zaliczony na A15. Fizyczny restart z blokadą, utrata SIM i macierz OEM pozostają otwarte.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md"
+      ]
     },
     {
       "id": "CH058",
@@ -1046,7 +1063,13 @@
         "CH052",
         "CH053"
       ],
-      "description": "Wykonanie: dwa Androidy i odbiorca linku, duże pliki, hash oryginału, sanityzacja GPS, offline/resume/expiry/revoke. Negatywna autoryzacja, enumeracja, replay, tokeny i logi. Ocenić stronę linku i push. Zweryfikować usuwanie zgodnie z retencją oraz spójność komunikatów.\n\nOdbiór: brak wycieków i zgodność całego przepływu, receipt dopiero po rzeczywistym pobraniu. Weryfikacja: niezależny odczyt metadanych i SHA256, niedozwolone dostępy odrzucone, awaria API nie uruchamia MMS."
+      "description": "Wykonanie: dwa Androidy i odbiorca linku, duże pliki, hash oryginału, sanityzacja GPS, offline/resume/expiry/revoke. Negatywna autoryzacja, enumeracja, replay, tokeny i logi. Ocenić stronę linku i push. Zweryfikować usuwanie zgodnie z retencją oraz spójność komunikatów.\n\nOdbiór: brak wycieków i zgodność całego przepływu, receipt dopiero po rzeczywistym pobraniu. Weryfikacja: niezależny odczyt metadanych i SHA256, niedozwolone dostępy odrzucone, awaria API nie uruchamia MMS.",
+      "execution_status": "in_progress_local_hd_security_verified_pending_staging",
+      "review_note": "Backend i kontrolowane kolejki Androida zaliczają testy lokalne. Dwa klienty, HTTPS, OTP, Play, FCM i odbiorca linku wymagają stagingu. 3.12.2026: backend przeniesiony na Cloudflare Workers (backend/worker), 14 testów kontraktu HTTP zaliczonych lokalnie; HTTPS end to end czeka na wdrożenie i Twilio.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/Hosting_i_dystrybucja.md"
+      ]
     },
     {
       "id": "CH059",
@@ -1064,7 +1087,12 @@
         "CH066",
         "CH067"
       ],
-      "description": "Wykonanie: uruchomienie aplikacji, 50 tys. wiadomości, scroll, otwarcie arkusza, pamięć miniatur i transfer HD. Zmierzyć cele P95 na ustalonym urządzeniu, profilować koszt rejestrowania warstw i rozmycia i indeksowania. Backend monitorować bez prywatnych danych. Poprawić potwierdzone wąskie gardła.\n\nOdbiór: raport liczbowy i spełnione lub jawnie ponownie uzgodnione cele, bez rezygnacji ze szkła 1 do 1. Weryfikacja: identyczny scenariusz przed/po, brak zwiększenia wycieków pamięci i degradacji po dłuższym użyciu.\n\nUzupełnienie UX 29.10.2026: Profilować galerię przy 67 i 1000 załączników, kolaże wielu zdjęć, skok do wiadomości źródłowej, gesture actions i aktualizację tła. Pamiętać o oddzielnych bitmapach miniatur i oryginałów.\n\nOdbiór rozszerzony: Nie ma wycieków bitmap ani blokowania UI przy szybkim przełączaniu filtrów i otwieraniu galerii."
+      "description": "Wykonanie: uruchomienie aplikacji, 50 tys. wiadomości, scroll, otwarcie arkusza, pamięć miniatur i transfer HD. Zmierzyć cele P95 na ustalonym urządzeniu, profilować koszt rejestrowania warstw i rozmycia i indeksowania. Backend monitorować bez prywatnych danych. Poprawić potwierdzone wąskie gardła.\n\nOdbiór: raport liczbowy i spełnione lub jawnie ponownie uzgodnione cele, bez rezygnacji ze szkła 1 do 1. Weryfikacja: identyczny scenariusz przed/po, brak zwiększenia wycieków pamięci i degradacji po dłuższym użyciu.\n\nUzupełnienie UX 29.10.2026: Profilować galerię przy 67 i 1000 załączników, kolaże wielu zdjęć, skok do wiadomości źródłowej, gesture actions i aktualizację tła. Pamiętać o oddzielnych bitmapach miniatur i oryginałów.\n\nOdbiór rozszerzony: Nie ma wycieków bitmap ani blokowania UI przy szybkim przełączaniu filtrów i otwieraniu galerii.",
+      "execution_status": "in_progress_a15_search_optimized_pending_gpu_gallery",
+      "review_note": "A15, 50 tys. wiadomości: indeks 77 249→23 459 ms, zapytania P95 350,18→237,94 ms. Obie serie po optymalizacji spełniły cel 300 ms. Startup, scroll/GPU, pamięć i CH066–CH067 pozostają otwarte.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md"
+      ]
     },
     {
       "id": "CH060",
@@ -1083,7 +1111,13 @@
         "CH069",
         "CH070"
       ],
-      "description": "Wykonanie: TalkBack, fokus dialogów, poprawne role i stan, nazwy przycisków i cele 48 dp bez nakładania. Systemowa skala tekstu 1.3/2.0, suwak aplikacji, redukcja przezroczystości i kontrast. Test 360/390/430 dp, IME, cutout i obie metody nawigacji systemu.\n\nOdbiór: każda akcja osiągalna, brak informacji tylko kolorem i brak uciętej treści. Weryfikacja: ręczny przepływ wysłania/zaplanowania/wyszukania wyłącznie z czytnikiem; regresja wizualna domyślnych ustawień.\n\nUzupełnienie UX 29.10.2026: Ująć CH065–CH070: TalkBack dla gestów i przycisków, obsługę galerii klawiaturą i czytnikiem, skok do pierwszej nieprzeczytanej, skalę czcionki i kontrast zdjęcia jako tła.\n\nOdbiór rozszerzony: Każda akcja gestowa ma dostępny odpowiednik w menu; przy fontScale 2.0 wszystkie funkcje pozostają osiągalne."
+      "description": "Wykonanie: TalkBack, fokus dialogów, poprawne role i stan, nazwy przycisków i cele 48 dp bez nakładania. Systemowa skala tekstu 1.3/2.0, suwak aplikacji, redukcja przezroczystości i kontrast. Test 360/390/430 dp, IME, cutout i obie metody nawigacji systemu.\n\nOdbiór: każda akcja osiągalna, brak informacji tylko kolorem i brak uciętej treści. Weryfikacja: ręczny przepływ wysłania/zaplanowania/wyszukania wyłącznie z czytnikiem; regresja wizualna domyślnych ustawień.\n\nUzupełnienie UX 29.10.2026: Ująć CH065–CH070: TalkBack dla gestów i przycisków, obsługę galerii klawiaturą i czytnikiem, skok do pierwszej nieprzeczytanej, skalę czcionki i kontrast zdjęcia jako tła.\n\nOdbiór rozszerzony: Każda akcja gestowa ma dostępny odpowiednik w menu; przy fontScale 2.0 wszystkie funkcje pozostają osiągalne.",
+      "execution_status": "in_progress_adaptive_new_screens",
+      "review_note": "Ręczny odbiór TalkBack zamknięty decyzją właściciela 14.11.2026 po potwierdzeniu odsłuchu i wysłania. Zgłoszenie wyszukiwania jest osobną usterką. Macierz 20 zrzutów referencyjnych i 90 adaptacyjnych wykonana. Nowe podwidoki CH066–CH070 wymagają własnej regresji.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md"
+      ],
+      "talkback_review_status": "completed_by_owner_acceptance"
     },
     {
       "id": "CH061",
@@ -1100,7 +1134,12 @@
         "CH047",
         "CH050"
       ],
-      "description": "Wykonanie: polityka backupu prywatnej bazy/indeksu/kluczy, test aktualizacji i przerwane migracje. Nie odtwarzać nieświadomie starych harmonogramów ani sekretów Keystore z nową instalacją. Rekoncyliacja providera i ponowna weryfikacja HD po utracie powiązania. Opisać ograniczenia reinstalacji.\n\nOdbiór: historia providera nienaruszona, brak drugiej wysyłki po przywróceniu. Weryfikacja: aktualizacja instalacji zawierającej szkice, harmonogram i kosz, czysta instalacja i restore testowy."
+      "description": "Wykonanie: polityka backupu prywatnej bazy/indeksu/kluczy, test aktualizacji i przerwane migracje. Nie odtwarzać nieświadomie starych harmonogramów ani sekretów Keystore z nową instalacją. Rekoncyliacja providera i ponowna weryfikacja HD po utracie powiązania. Opisać ograniczenia reinstalacji.\n\nOdbiór: historia providera nienaruszona, brak drugiej wysyłki po przywróceniu. Weryfikacja: aktualizacja instalacji zawierającej szkice, harmonogram i kosz, czysta instalacja i restore testowy.",
+      "execution_status": "in_progress_migrations_backup_recovery_tests",
+      "review_note": "Cztery migracje Room i 16 końcowych testów rdzenia A15 zaliczone, w tym backup, utrata klucza Keystore oraz powiązania HD. Odtworzenie instalacji z kanału dystrybucji pozostaje otwarte.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md"
+      ]
     },
     {
       "id": "CH062",
@@ -1114,7 +1153,14 @@
         "CH047",
         "CH054"
       ],
-      "description": "Wykonanie: lint/build/test, obrazy regresji, migracje bazy BE, staging, secrets i podpisywanie. Instrukcja budowy lokalnej, wdrożenia, wycofania zgodnego z migracjami, rotacji kluczy i alarmów produkcyjnych. Oddzielić środowiska i testowych odbiorców; fixture i sekrety nie trafiają do wydania produkcyjnego.\n\nOdbiór: nowa osoba z zespołu odtwarza build i środowisko testowe z instrukcji. Weryfikacja: pipeline z czystego commitu, kontrola paczek i próbne wycofanie bez utraty danych."
+      "description": "Wykonanie: lint/build/test, obrazy regresji, migracje bazy BE, staging, secrets i podpisywanie. Instrukcja budowy lokalnej, wdrożenia, wycofania zgodnego z migracjami, rotacji kluczy i alarmów produkcyjnych. Oddzielić środowiska i testowych odbiorców; fixture i sekrety nie trafiają do wydania produkcyjnego.\n\nOdbiór: nowa osoba z zespołu odtwarza build i środowisko testowe z instrukcji. Weryfikacja: pipeline z czystego commitu, kontrola paczek i próbne wycofanie bez utraty danych.",
+      "execution_status": "in_progress_ci_runbook_ready_pending_remote_run",
+      "review_note": "Rozszerzone workflow i instrukcja utrzymania gotowe. Lokalny build, lint i testy mają raport. Zdalny CI, staging i próbne wycofanie wymagają dostępnego środowiska. 3.12.2026: CI ma zadanie worker (typy, paczka, kontrakt HTTP przeciw wrangler dev); instrukcja wdrożenia w backend/worker/README.md.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/CH062_Utrzymanie_i_CI.md",
+        "docs/implementacja_android/Hosting_i_dystrybucja.md"
+      ]
     },
     {
       "id": "CH063",
@@ -1146,7 +1192,13 @@
         "CH069",
         "CH070"
       ],
-      "description": "Wykonanie: przejść wszystkie widoczne akcje dziesięciu plansz i uzupełnione podwidoki. Sprawdzić SMS i funkcje lokalne bez konta oraz dostępu do internetu, MMS przy wymaganej transmisji operatora, a HD i zakup Pro przy dostępnej sieci. Osobno zweryfikować role, harmonogram, wyszukiwanie i przywracanie zakupu. Zestawić wymaganie→zadanie→dowód, zamknąć błędy krytyczne i otwarte decyzje.\n\nOdbiór: pełna matryca bez martwych przycisków i nieprawdziwych statusów; build gotowy do wydania. Weryfikacja: raport odbioru, jawna lista ograniczeń operatorów i brak odstępstw 1 do 1 bez decyzji.\n\nUzupełnienie UX 29.10.2026: Pełny odbiór wydania obejmuje CH065–CH070; przetestować szczegóły, galerię, kolaż, wygląd per rozmowa, gesty i stany nieprzeczytania. CH071–CH072 mają status opcjonalny/badawczy i nie mogą ukrywać braku funkcji wymaganej w wydaniu.\n\nOdbiór rozszerzony: Raport zawiera mapę UX01–UX06→CH065–CH070→testy; nie ma fikcyjnego RCS, iMessage ani niewidocznych martwych akcji."
+      "description": "Wykonanie: przejść wszystkie widoczne akcje dziesięciu plansz i uzupełnione podwidoki. Sprawdzić SMS i funkcje lokalne bez konta oraz dostępu do internetu, MMS przy wymaganej transmisji operatora, a HD i zakup Pro przy dostępnej sieci. Osobno zweryfikować role, harmonogram, wyszukiwanie i przywracanie zakupu. Zestawić wymaganie→zadanie→dowód, zamknąć błędy krytyczne i otwarte decyzje.\n\nOdbiór: pełna matryca bez martwych przycisków i nieprawdziwych statusów; build gotowy do wydania. Weryfikacja: raport odbioru, jawna lista ograniczeń operatorów i brak odstępstw 1 do 1 bez decyzji.\n\nUzupełnienie UX 29.10.2026: Pełny odbiór wydania obejmuje CH065–CH070; przetestować szczegóły, galerię, kolaż, wygląd per rozmowa, gesty i stany nieprzeczytania. CH071–CH072 mają status opcjonalny/badawczy i nie mogą ukrywać braku funkcji wymaganej w wydaniu.\n\nOdbiór rozszerzony: Raport zawiera mapę UX01–UX06→CH065–CH070→testy; nie ma fikcyjnego RCS, iMessage ani niewidocznych martwych akcji.",
+      "execution_status": "in_progress_acceptance_matrix_pending_release_gates",
+      "review_note": "Matryca wymagań i dowodów gotowa. Pełny odbiór zależy od fizycznej telefonii, HD/Play, CH055–CH064 i rozszerzeń CH066–CH070.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/CH063_Matryca_odbioru.md"
+      ]
     },
     {
       "id": "CH064",
@@ -1158,7 +1210,14 @@
       "dependencies": [
         "CH063"
       ],
-      "description": "Wykonanie: ponownie sprawdzić wymagania Google Play/target SDK/uprawnień SMS/Billing i dane prywatności. Przygotować podpisany AAB/APK w uzgodnionym kanale, opis sklepu, obrazy, deklaracje i politykę. Przekazać repozytoria, ADR, OpenAPI, konfiguracje bez sekretów i raporty. Przygotowanie do wydania nie oznacza automatycznej publikacji.\n\nOdbiór: paczka instaluje się z kanału testowego, podstawowe przepływy działają w buildzie release; właściciel ma instrukcję wypuszczenia i wsparcia. Weryfikacja: smoke test wydania oraz zgodność treści sklepu z realnym zakresem bez RCS/iMessage."
+      "description": "Wykonanie: ponownie sprawdzić wymagania Google Play/target SDK/uprawnień SMS/Billing i dane prywatności. Przygotować podpisany AAB/APK w uzgodnionym kanale, opis sklepu, obrazy, deklaracje i politykę. Przekazać repozytoria, ADR, OpenAPI, konfiguracje bez sekretów i raporty. Przygotowanie do wydania nie oznacza automatycznej publikacji.\n\nOdbiór: paczka instaluje się z kanału testowego, podstawowe przepływy działają w buildzie release; właściciel ma instrukcję wypuszczenia i wsparcia. Weryfikacja: smoke test wydania oraz zgodność treści sklepu z realnym zakresem bez RCS/iMessage.",
+      "execution_status": "in_progress_unsigned_release_ready_pending_publisher_channel",
+      "review_note": "Minifikowane APK/AAB i weryfikacja statyczna gotowe. Podpis wydawcy, kanał testowy, formularze i dane prywatności oraz smoke z kanału pozostają otwarte. 3.12.2026: dodano adaptacyjną ikonę aplikacji; rozpoznanie kanałów dystrybucji w Hosting_i_dystrybucja.md.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/CH064_Kanal_testowy_i_przekazanie.md",
+        "docs/implementacja_android/Hosting_i_dystrybucja.md"
+      ]
     },
     {
       "id": "CH065",
@@ -1174,7 +1233,14 @@
         "CH030",
         "CH042"
       ],
-      "description": "Wykonanie: na podstawie CH020 stworzyć osobny podwidok otwierany z nagłówka S03. Pokazać prawidłowy kontakt, numer lub członków grupy, akcje Zadzwoń przez systemowy dialer, Szukaj w rozmowie, Wycisz i Więcej; przypięcie, dostęp do galerii CH066, ustawień wyglądu CH068, SIM, blokowania i usuwania. Rozróżnić wyciszenie, blokadę i usunięcie. Nie zakładać wsparcia iMessage/RCS i nie zmieniać planszy S03.\n\nOdbiór: wszystkie akcje działają lub jawnie wyjaśniają niedostępność; po powrocie zachowana pozycja historii i szkic. Weryfikacja: jeden/wiele numerów, alfanumeryczny nadawca, brak dialera/roli, grupa i TalkBack."
+      "description": "Wykonanie: na podstawie CH020 stworzyć osobny podwidok otwierany z nagłówka S03. Pokazać prawidłowy kontakt, numer lub członków grupy, akcje Zadzwoń przez systemowy dialer, Szukaj w rozmowie, Wycisz i Więcej; przypięcie, dostęp do galerii CH066, ustawień wyglądu CH068, SIM, blokowania i usuwania. Rozróżnić wyciszenie, blokadę i usunięcie. Nie zakładać wsparcia iMessage/RCS i nie zmieniać planszy S03.\n\nOdbiór: wszystkie akcje działają lub jawnie wyjaśniają niedostępność; po powrocie zachowana pozycja historii i szkic. Weryfikacja: jeden/wiele numerów, alfanumeryczny nadawca, brak dialera/roli, grupa i TalkBack.",
+      "execution_status": "implemented_a15_ui_verified_pending_talkback_ux_and_gallery",
+      "review_note": "Na A15 zaliczono trzy testy Compose oraz siedem kontroli zwykłego UI, w tym szkic, historię, wyciszenie, scoped search, grupę i alfanumeryczny numer z wyłączonym dialerem. TalkBack, referencja UX, scenariusz wielu numerów kontaktu i galeria CH066 pozostają otwarte.",
+      "evidence_files": [
+        "docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/CH056_CH065_Android/a15-details-ui-instrumentation.log",
+        "docs/implementacja_android/CH056_CH065_Android/a15-details-smoke/report.json"
+      ]
     },
     {
       "id": "CH066",
@@ -1190,7 +1256,13 @@
         "CH038",
         "CH065"
       ],
-      "description": "Wykonanie: podwidok Wspólne z zakładkami zdjęcia, filmy, linki, dokumenty i pozostałe; paginacja miniaturek, realny licznik elementów, zachowanie po obrocie, otwarcie pliku, zapisz i Sharesheet bez wycieku URI. Każdy element zachowuje MessageRef i akcję Pokaż w rozmowie. Ująć załączniki MMS i Chatra HD z ich realnym stanem.\n\nOdbiór: 67 i 1000 plików wyświetla się kompletnie bez OOM i bez zgubionych stron. Weryfikacja: usunięty plik, brak URI, załącznik HD oczekujący na pobranie, wyszukiwanie źródłowej wiadomości."
+      "description": "Wykonanie: podwidok Wspólne z zakładkami zdjęcia, filmy, linki, dokumenty i pozostałe; paginacja miniaturek, realny licznik elementów, zachowanie po obrocie, otwarcie pliku, zapisz i Sharesheet bez wycieku URI. Każdy element zachowuje MessageRef i akcję Pokaż w rozmowie. Ująć załączniki MMS i Chatra HD z ich realnym stanem.\n\nOdbiór: 67 i 1000 plików wyświetla się kompletnie bez OOM i bez zgubionych stron. Weryfikacja: usunięty plik, brak URI, załącznik HD oczekujący na pobranie, wyszukiwanie źródłowej wiadomości.",
+      "execution_status": "implemented_a15_ui_verified",
+      "review_note": "Galeria z zakładkami, paginacją po 40, licznikiem, obrotem, zapisem i Sharesheet; MessageRef i „Pokaż w rozmowie”. Test 67/1000 plików i GalleryUiTest na A15 zaliczone.",
+      "evidence_files": [
+        "docs/implementacja_android/CH066_CH072_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/CH066_CH067_Android/a15-gallery-ui-final.json"
+      ]
     },
     {
       "id": "CH067",
@@ -1204,7 +1276,12 @@
         "CH031",
         "CH020"
       ],
-      "description": "Wykonanie: połączyć zestaw mediów należących do jednej wiadomości w zwięzły kolaż/stos, z licznikiem pozostałych zdjęć i pełnoekranowym podglądem; zachować kolejność plików i obsłużyć stany wysyłki, brak miniatury i wielkie obrazy. Nie grupować osobnych wiadomości według podobnej godziny.\n\nOdbiór: 1, 2, 3 i co najmniej 4 zdjęcia są prezentowane czytelnie, każde otwiera prawidłowy oryginał lub stan błędu. Weryfikacja: szybkie przewijanie, długie wiadomości, MMS i HD, dostępność i pamięć."
+      "description": "Wykonanie: połączyć zestaw mediów należących do jednej wiadomości w zwięzły kolaż/stos, z licznikiem pozostałych zdjęć i pełnoekranowym podglądem; zachować kolejność plików i obsłużyć stany wysyłki, brak miniatury i wielkie obrazy. Nie grupować osobnych wiadomości według podobnej godziny.\n\nOdbiór: 1, 2, 3 i co najmniej 4 zdjęcia są prezentowane czytelnie, każde otwiera prawidłowy oryginał lub stan błędu. Weryfikacja: szybkie przewijanie, długie wiadomości, MMS i HD, dostępność i pamięć.",
+      "execution_status": "implemented_a15_ui_verified",
+      "review_note": "Kolaż 1/2/3/4+ z licznikiem +N, kolejnością plików, podglądem każdego pliku i etykietami dostępności.",
+      "evidence_files": [
+        "docs/implementacja_android/CH066_CH072_Wdrozenie_i_weryfikacja.md"
+      ]
     },
     {
       "id": "CH068",
@@ -1218,7 +1295,12 @@
         "CH040",
         "CH065"
       ],
-      "description": "Wykonanie: per conversationId udostępnić nadpisania globalnego stylu dla tła, koloru akcentu, dymków i powiadomień. Zapewnić podgląd na żywo, wskazanie co pochodzi z motywu globalnego i reset wyłącznie tej rozmowy. Przestrzegać kontrastu, redukcji szkła i ustawień dostępności. W SMS/MMS wygląd jest wyłącznie lokalny; odbiorca nie widzi wspólnego tła.\n\nOdbiór: kilka rozmów ma różne ustawienia, a zmiana globalna nie usuwa wyjątków; reset przywraca dziedziczenie. Weryfikacja: restart, ciemny/jasny, zdjęcie o małym kontraście, TalkBack, brak zmian wzorca S09."
+      "description": "Wykonanie: per conversationId udostępnić nadpisania globalnego stylu dla tła, koloru akcentu, dymków i powiadomień. Zapewnić podgląd na żywo, wskazanie co pochodzi z motywu globalnego i reset wyłącznie tej rozmowy. Przestrzegać kontrastu, redukcji szkła i ustawień dostępności. W SMS/MMS wygląd jest wyłącznie lokalny; odbiorca nie widzi wspólnego tła.\n\nOdbiór: kilka rozmów ma różne ustawienia, a zmiana globalna nie usuwa wyjątków; reset przywraca dziedziczenie. Weryfikacja: restart, ciemny/jasny, zdjęcie o małym kontraście, TalkBack, brak zmian wzorca S09.",
+      "execution_status": "implemented_a15_ui_verified",
+      "review_note": "Wygląd per rozmowa z oznaczeniem dziedziczenia, resetem tylko tej rozmowy, tłem ze zdjęciem i planszą kontrastu. ThreadAppearanceUiTest na A15 zaliczony.",
+      "evidence_files": [
+        "docs/implementacja_android/CH066_CH072_Wdrozenie_i_weryfikacja.md"
+      ]
     },
     {
       "id": "CH069",
@@ -1234,7 +1316,13 @@
         "CH030",
         "CH042"
       ],
-      "description": "Wykonanie: długie przytrzymanie i opcjonalne gesty przesunięcia na liście rozmów do przypięcia, wyciszania, przeczytane/nieprzeczytane i zarządzania rozmową. Maksymalnie jedna szybka akcja na kierunek; mapowanie do zatwierdzenia po teście; działania destrukcyjne nie mogą wykonać się przypadkiem. Każda akcja ma alternatywę menu i czytnika ekranu; cofnięcie operacji odwracalnych.\n\nOdbiór: gesty nie konfliktują z nawigacją systemową, nie usuwają przypadkowo wątku; opcje menu i gest prowadzą do identycznego stanu. Weryfikacja: przełożenie przypięć, długi swipe, TalkBack, mały ekran i restart."
+      "description": "Wykonanie: długie przytrzymanie i opcjonalne gesty przesunięcia na liście rozmów do przypięcia, wyciszania, przeczytane/nieprzeczytane i zarządzania rozmową. Maksymalnie jedna szybka akcja na kierunek; mapowanie do zatwierdzenia po teście; działania destrukcyjne nie mogą wykonać się przypadkiem. Każda akcja ma alternatywę menu i czytnika ekranu; cofnięcie operacji odwracalnych.\n\nOdbiór: gesty nie konfliktują z nawigacją systemową, nie usuwają przypadkowo wątku; opcje menu i gest prowadzą do identycznego stanu. Weryfikacja: przełożenie przypięć, długi swipe, TalkBack, mały ekran i restart.",
+      "execution_status": "implemented_a15_ui_verified",
+      "review_note": "Gesty: w prawo przeczytane/nieprzeczytane, w lewo przypnij; menu z wyciszeniem, blokadą i koszem z potwierdzeniem; te same akcje dla TalkBack; pasek Cofnij. InboxActionsTest i InboxQuickActionsTest na A15 zaliczone.",
+      "evidence_files": [
+        "docs/implementacja_android/CH066_CH072_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/CH066_CH072_Android/a15-ui-instrumentation.log"
+      ]
     },
     {
       "id": "CH070",
@@ -1250,7 +1338,13 @@
         "CH038",
         "CH020"
       ],
-      "description": "Wykonanie: implementować oznacz jako nieprzeczytane, oznacz wszystkie jako przeczytane i nawigację do pierwszej nieprzeczytanej wiadomości. Zdefiniować spójność ręcznego stanu z providerem, badge i powiadomieniami, w tym realny odczyt tylko po pokazaniu treści. Potwierdzenie masowego oznaczenia przy dużej liczbie rozmów do decyzji UX.\n\nOdbiór: otwarcie starszej części historii nie oznacza z automatu niewidocznych nowych wiadomości; restart, napływ SMS i aktualizacja danych zachowują logiczne stany. Weryfikacja: wiele nieprzeczytanych, duże stronicowanie, głęboki link, powrót do skrzynki."
+      "description": "Wykonanie: implementować oznacz jako nieprzeczytane, oznacz wszystkie jako przeczytane i nawigację do pierwszej nieprzeczytanej wiadomości. Zdefiniować spójność ręcznego stanu z providerem, badge i powiadomieniami, w tym realny odczyt tylko po pokazaniu treści. Potwierdzenie masowego oznaczenia przy dużej liczbie rozmów do decyzji UX.\n\nOdbiór: otwarcie starszej części historii nie oznacza z automatu niewidocznych nowych wiadomości; restart, napływ SMS i aktualizacja danych zachowują logiczne stany. Weryfikacja: wiele nieprzeczytanych, duże stronicowanie, głęboki link, powrót do skrzynki.",
+      "execution_status": "implemented_a15_ui_verified",
+      "review_note": "Otwarcie na pierwszej nieprzeczytanej z separatorem, oznaczanie tylko widocznych, przycisk powrotu do separatora, potwierdzenie masowego oznaczenia powyżej 3 rozmów. UnreadAnchorTest i test UI na A15 zaliczone.",
+      "evidence_files": [
+        "docs/implementacja_android/CH066_CH072_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/CH066_CH072_Android/a15-ui-instrumentation.log"
+      ]
     },
     {
       "id": "CH071",
@@ -1266,7 +1360,12 @@
         "CH044",
         "CH065"
       ],
-      "description": "Wykonanie (po osobnej decyzji produktowej): udostępnianie zaznaczonych wiadomości i załączników przez Android Sharesheet, eksport rozmowy ze świadomym określeniem zakresu i metadanych oraz shortcut do conversationId na ekranie głównym. Nie osadzać treści SMS i numerów w identyfikatorach/etykietach bez zgody. Obsłużyć brak rozmowy i zgodę użytkownika.\n\nOdbiór: eksport nie ujawnia przypadkowo innych wątków, zakres jest czytelny, a skrót nie prowadzi do niewłaściwej osoby. Weryfikacja: przekazanie e-mailem, cofnięte uprawnienia, usunięty wątek, restart i dostępność. Nie blokuje pierwszego pełnego wydania bez zatwierdzenia."
+      "description": "Wykonanie (po osobnej decyzji produktowej): udostępnianie zaznaczonych wiadomości i załączników przez Android Sharesheet, eksport rozmowy ze świadomym określeniem zakresu i metadanych oraz shortcut do conversationId na ekranie głównym. Nie osadzać treści SMS i numerów w identyfikatorach/etykietach bez zgody. Obsłużyć brak rozmowy i zgodę użytkownika.\n\nOdbiór: eksport nie ujawnia przypadkowo innych wątków, zakres jest czytelny, a skrót nie prowadzi do niewłaściwej osoby. Weryfikacja: przekazanie e-mailem, cofnięte uprawnienia, usunięty wątek, restart i dostępność. Nie blokuje pierwszego pełnego wydania bez zatwierdzenia.",
+      "execution_status": "implemented_a15_export_verified",
+      "review_note": "Eksport rozmowy z wyborem zakresu i numerów przez Sharesheet, kopiowanie i udostępnienie wiadomości, skrót na pulpicie z wyborem etykiety i wyłączaniem po koszu. Eksport sprawdzony ręcznie na A15; skrót wymaga pełnej wersji z rolą SMS.",
+      "evidence_files": [
+        "docs/implementacja_android/CH066_CH072_Wdrozenie_i_weryfikacja.md"
+      ]
     },
     {
       "id": "CH072",
@@ -1278,7 +1377,13 @@
       "dependencies": [
         "CH001"
       ],
-      "description": "Wykonanie (spike, poza MVP): zweryfikować aktualne wymagania Apple TelephonyMessagingKit dla domyślnej aplikacji SMS/MMS/RCS w UE, entitlement, operatorów PL, historię i ograniczenia względem iMessage. Oddzielnie zbadać AlternativeMessageTransportService Android API 37 jako mechanizm alternatywnego transportu bez zakładania automatycznej interoperacyjności RCS. Przygotować macierz ryzyk, koszty, bramki prototypu i decyzję go/no-go.\n\nOdbiór: raport z oficjalnych API i testów na odpowiednich urządzeniach, bez nieudokumentowanej obietnicy dostępu do iMessage lub RCS Google. Weryfikacja: ścieżka uprawnień, operatorzy, wersje OS, zakres historii i transportów. Nie blokuje pierwszego wydania Androida."
+      "description": "Wykonanie (spike, poza MVP): zweryfikować aktualne wymagania Apple TelephonyMessagingKit dla domyślnej aplikacji SMS/MMS/RCS w UE, entitlement, operatorów PL, historię i ograniczenia względem iMessage. Oddzielnie zbadać AlternativeMessageTransportService Android API 37 jako mechanizm alternatywnego transportu bez zakładania automatycznej interoperacyjności RCS. Przygotować macierz ryzyk, koszty, bramki prototypu i decyzję go/no-go.\n\nOdbiór: raport z oficjalnych API i testów na odpowiednich urządzeniach, bez nieudokumentowanej obietnicy dostępu do iMessage lub RCS Google. Weryfikacja: ścieżka uprawnień, operatorzy, wersje OS, zakres historii i transportów. Nie blokuje pierwszego wydania Androida.",
+      "execution_status": "research_completed_no_go_for_1_0",
+      "review_note": "TelephonyMessagingKit: iOS 26+, entitlement, tylko UE, bez iMessage. AMTS API 37: upgrade wiadomości domyślnej aplikacji SMS bez dostępu do RCS. No-go dla 1.0.",
+      "evidence_files": [
+        "docs/implementacja_android/CH066_CH072_Wdrozenie_i_weryfikacja.md",
+        "docs/implementacja_android/CH072_TelephonyMessagingKit_i_AMTS.md"
+      ]
     }
   ],
   "release_total_min": 172,

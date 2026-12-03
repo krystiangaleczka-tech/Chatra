@@ -1,0 +1,22 @@
+{
+  "name": "chatra-hd-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "embed": "node scripts/embed-public.mjs",
+    "predev": "npm run embed",
+    "dev": "wrangler dev --env test --port 8787",
+    "prebuild": "npm run embed",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "typecheck": "npm run embed && tsc --noEmit",
+    "predeploy": "npm run embed && tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "deploy:staging": "npm run predeploy && wrangler deploy --env staging"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.170.0"
+  }
+}

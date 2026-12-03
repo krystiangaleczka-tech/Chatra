@@ -1,0 +1,53 @@
+{
+  "task": "CH064",
+  "apk": "app-full-release-unsigned.apk",
+  "sha256": "4f7d9d0ee3d2b529a7230e17401149d47502f3043e08569359b1bd28feef65bc",
+  "bytes": 4522152,
+  "package": "app.chatra",
+  "targetSdk": 36,
+  "permissions": [
+    "android.permission.READ_SMS",
+    "android.permission.SEND_SMS",
+    "android.permission.RECEIVE_SMS",
+    "android.permission.RECEIVE_MMS",
+    "android.permission.RECEIVE_WAP_PUSH",
+    "android.permission.READ_CONTACTS",
+    "android.permission.READ_PHONE_STATE",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.SCHEDULE_EXACT_ALARM",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.WAKE_LOCK",
+    "android.permission.FOREGROUND_SERVICE",
+    "com.google.android.c2dm.permission.RECEIVE",
+    "com.android.vending.BILLING",
+    "app.chatra.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+  ],
+  "checks": {
+    "fullPackage": true,
+    "targetApiAtLeast36": true,
+    "minimumApi31": true,
+    "releaseNotDebuggable": true,
+    "backupDisabled": true,
+    "noCallLogPermission": true,
+    "noFixtureModule": true,
+    "noBundledSecrets": true,
+    "zipAlignment16KiB": true,
+    "elfLoadAlignment16KiB": true
+  },
+  "passed": true,
+  "signed": false,
+  "bundledSecrets": [],
+  "nativeLibraries": [
+    "lib/arm64-v8a/libandroidx.graphics.path.so",
+    "lib/arm64-v8a/libdatastore_shared_counter.so",
+    "lib/armeabi-v7a/libandroidx.graphics.path.so",
+    "lib/armeabi-v7a/libdatastore_shared_counter.so",
+    "lib/x86/libandroidx.graphics.path.so",
+    "lib/x86/libdatastore_shared_counter.so",
+    "lib/x86_64/libandroidx.graphics.path.so",
+    "lib/x86_64/libdatastore_shared_counter.so"
+  ],
+  "scope": "Static APK verification. Device smoke, Play declarations and release-channel acceptance are separate evidence."
+}

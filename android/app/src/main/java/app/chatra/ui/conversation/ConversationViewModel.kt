@@ -50,6 +50,7 @@ data class ConversationState(
     val error: String? = null,
     val sendingAvailable: Boolean = true,
     val hasOlder: Boolean = false,
+    val history: app.chatra.core.model.HistoryStatus = app.chatra.core.model.HistoryStatus.Loading,
     val attachmentIds: List<AttachmentId> = emptyList(),
     val attachmentBytes: Long = 0,
     val mediaVariant: MediaVariant? = null,
@@ -72,6 +73,7 @@ class ConversationViewModel(
     private val draftWriteScope: kotlinx.coroutines.CoroutineScope? = null,
 ) : ViewModel() {
     private val text = MutableStateFlow<String?>(null)
+    val currentText: String get() = text.value.orEmpty()
     private val selectedAttachments = MutableStateFlow<List<AttachmentId>>(emptyList())
     private val chosenSim = MutableStateFlow<SubscriptionId?>(null)
     private var draftId: DraftId? = null
@@ -99,9 +101,11 @@ class ConversationViewModel(
         }
     }
 
-    private val base = combine(conversations.conversation(id), conversations.messages(id), queue.operations(), simRepository.cards(), conversations.hasOlder(id)) { s, m, ops, sims, older ->
+    private val historyData = combine(conversations.conversation(id), conversations.messages(id), queue.operations(), simRepository.cards(), conversations.hasOlder(id)) { s, m, ops, sims, older ->
         ConversationState(summary = s, messages = m, operations = ops.associateBy { it.id }, sims = sims, hasOlder = older)
     }
+
+    private val base = combine(historyData, conversations.historyStatus()) { data, status -> data.copy(history = status) }
 
     private val simSettings = combine(chosenSim, conversations.preferredSim(id), simRepository.defaultSubscription()) { chosen, preferred, default -> Triple(chosen, preferred, default) }
     private val form = combine(base, text, simSettings, sending) { b, t, selection, prefs ->

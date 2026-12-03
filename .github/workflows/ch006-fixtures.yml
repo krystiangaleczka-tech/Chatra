@@ -3,11 +3,13 @@ on:
   push:
     paths:
       - "scripts/ch006_*"
+      - "scripts/ch055_*"
       - "docs/implementacja_android/Chatra_Pakiet_referencyjny/style_zrodlowe.json"
       - ".github/workflows/ch006-fixtures.yml"
   pull_request:
     paths:
       - "scripts/ch006_*"
+      - "scripts/ch055_*"
       - "docs/implementacja_android/Chatra_Pakiet_referencyjny/style_zrodlowe.json"
       - ".github/workflows/ch006-fixtures.yml"
 jobs:
@@ -30,5 +32,6 @@ jobs:
           node scripts/ch006_build_fixtures.mjs --verify
       - name: Validate image comparison on synthetic PNGs
         run: |
-          python -m pip install "Pillow>=12,<15"
+          python -m pip install "Pillow>=12,<15" "numpy>=2,<3"
           python scripts/ch006_test_compare.py
+          python scripts/ch055_test_compare.py

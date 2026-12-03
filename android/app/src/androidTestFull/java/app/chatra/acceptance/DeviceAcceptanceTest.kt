@@ -98,7 +98,9 @@ class DeviceAcceptanceTest {
         assumeTrue(args.getString("deviceSchedule") == "true")
         val c = container(); assertTrue("exact alarm access", c.exactAlarms.canScheduleExact()); assertTrue("SMS role", c.smsRole.isHeld())
         val at = Instant.now().plusSeconds(70); val zone = ZoneId.systemDefault()
-        val id = c.schedules.schedule(draft("Chatra: automatyczny test harmonogramu CH035 (${Build.MODEL})"), at, at.atZone(zone).toLocalDateTime(), zone, LatenessPolicy.Ask)
+        val body = "Chatra QA schedule ${java.util.UUID.randomUUID()}"
+        log("SMS_PAYLOAD_SHA256=${payloadSha256(body)}")
+        val id = c.schedules.schedule(draft(body), at, at.atZone(zone).toLocalDateTime(), zone, LatenessPolicy.Ask)
         val db = ChatraDatabase.open(context)
         try {
             val row = db.schedules().row(id.value)!!
@@ -109,6 +111,145 @@ class DeviceAcceptanceTest {
             assertEquals(1, attempts.size); assertFalse(result.createdAt.isBefore(at))
             assertTrue(result.state in setOf(SendState.SENT, SendState.DELIVERED))
         } finally { db.close() }
+    }
+
+    @Test fun realImmediateSmsKeepsUnicodeAndMultipartBodyInProvider() = runBlocking<Unit> {
+        assumeTrue(args.getString("deviceSms") == "true")
+        physical()
+        val c = container()
+        assertTrue("SMS role", c.smsRole.isHeld())
+        val token = java.util.UUID.randomUUID().toString()
+        val body = when (args.getString("smsCase", "short")) {
+            "short" -> "Chatra QA $token"
+            "unicode" -> "Chatra QA $token · Zażółć gęślą jaźń 📨"
+            "long" -> "Chatra QA $token " + "Zażółć gęślą jaźń. ".repeat(24)
+            else -> error("Unknown SMS test case")
+        }
+        val id = c.sendQueue.enqueue(draft(body), 0)
+        val result = withTimeout(180_000) {
+            c.sendQueue.operations().first { rows -> rows.any {
+                it.id == id && it.state in setOf(SendState.SENT, SendState.DELIVERED, SendState.FAILED, SendState.DISPATCH_UNCERTAIN)
+            } }.single { it.id == id }
+        }
+        val db = ChatraDatabase.open(context)
+        try {
+            val attempts = db.dao().attempts(id.value)
+            log("SMS_RESULT:correlationId=${id.value}:state=${result.state}:attempts=${attempts.size}")
+            log("SMS_PAYLOAD_SHA256=${payloadSha256(body)}")
+            assertEquals(1, attempts.size)
+            assertTrue(result.state in setOf(SendState.SENT, SendState.DELIVERED))
+            val providerId = requireNotNull(attempts.single().providerId)
+            context.contentResolver.query(android.net.Uri.parse("content://sms/$providerId"), arrayOf("body", "address", "type"), null, null, null)!!.use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(body, cursor.getString(0))
+                assertEquals(recipientKey(args.getString("recipient")!!), recipientKey(cursor.getString(1)))
+                assertEquals(android.provider.Telephony.Sms.MESSAGE_TYPE_SENT, cursor.getInt(2))
+            }
+            if (args.getString("requireDelivery") == "true") {
+                withTimeout(180_000) { c.sendQueue.operations().first { rows -> rows.any { it.id == id && it.state == SendState.DELIVERED } } }
+                log("SMS_DELIVERED:correlationId=${id.value}")
+            }
+        } finally { db.close() }
+    }
+
+    private fun payloadSha256(body: String) = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(body.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    @Test fun realIncomingTestPayloadIsReceivedExactlyOnce() = runBlocking<Unit> {
+        assumeTrue(args.getString("deviceIncoming") == "true")
+        physical()
+        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_SMS))
+        val expected = requireNotNull(args.getString("expectedPayloadSha256"))
+        require(expected.matches(Regex("[0-9a-f]{64}")))
+        val since = requireNotNull(args.getString("receivedSinceMillis")).toLong()
+        suspend fun received(): Int {
+            var matches = 0
+            context.contentResolver.query(android.provider.Telephony.Sms.Inbox.CONTENT_URI, arrayOf("body", "type"),
+                "date>=? AND body LIKE ?", arrayOf(since.toString(), "Chatra%"), null)!!.use { cursor ->
+                while (cursor.moveToNext()) {
+                    if (payloadSha256(cursor.getString(0).orEmpty()) == expected) {
+                        assertEquals(android.provider.Telephony.Sms.MESSAGE_TYPE_INBOX, cursor.getInt(1))
+                        matches++
+                    }
+                }
+            }
+            return matches
+        }
+        withTimeout(90_000) { while (received() == 0) delay(500) }
+        delay(2_000)
+        assertEquals(1, received())
+        log("SMS_RECEIVED_SHA256=$expected:copies=1")
+    }
+
+    @Test fun realPhotoMmsUsesCarrierTransportAndSentProviderRow() = runBlocking<Unit> {
+        assumeTrue(args.getString("deviceMms") == "true")
+        physical()
+        val c = container()
+        assertTrue("SMS role", c.smsRole.isHeld())
+        val body = "Chatra QA MMS ${java.util.UUID.randomUUID()}"
+        val uri = android.net.Uri.parse(c.media.cameraUri())
+        val bitmap = android.graphics.Bitmap.createBitmap(160, 120, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.eraseColor(android.graphics.Color.rgb(10, 108, 255))
+            context.contentResolver.openOutputStream(uri)!!.use { assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it)) }
+        } finally { bitmap.recycle() }
+        val file = c.media.importUri(uri.toString())
+        val id = c.sendQueue.enqueue(draft(body).copy(attachmentIds = listOf(file.id), mediaVariant = MediaVariant.Mms, attachmentBytes = file.bytes), 0)
+        val result = withTimeout(240_000) { c.sendQueue.operations().first { rows -> rows.any {
+            it.id == id && it.state in setOf(SendState.SENT, SendState.DELIVERED, SendState.FAILED, SendState.DISPATCH_UNCERTAIN)
+        } }.single { it.id == id } }
+        log("MMS_RESULT:correlationId=${id.value}:state=${result.state}")
+        log("MMS_PAYLOAD_SHA256=${payloadSha256(body)}")
+        assertEquals(SendState.SENT, result.state)
+        val db = ChatraDatabase.open(context)
+        try {
+            val recipient = db.dao().recipients(id.value).single()
+            assertEquals("MMS", recipient.providerKind)
+            val providerId = requireNotNull(recipient.providerId)
+            context.contentResolver.query(android.net.Uri.parse("content://mms/$providerId"), arrayOf("msg_box"), null, null, null)!!.use {
+                assertTrue(it.moveToFirst())
+                assertEquals(android.provider.Telephony.Mms.MESSAGE_BOX_SENT, it.getInt(0))
+            }
+        } finally { db.close() }
+    }
+
+    @Test fun realIncomingPhotoMmsHasReadableImageAndUnchangedText() = runBlocking<Unit> {
+        assumeTrue(args.getString("deviceIncomingMms") == "true")
+        physical()
+        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_SMS))
+        val expected = requireNotNull(args.getString("expectedPayloadSha256"))
+        require(expected.matches(Regex("[0-9a-f]{64}")))
+        val since = requireNotNull(args.getString("receivedSinceMillis")).toLong() / 1000
+        var copies = 0
+        withTimeout(180_000) {
+            while (copies == 0) {
+                context.contentResolver.query(android.provider.Telephony.Mms.Inbox.CONTENT_URI, arrayOf("_id"), "date>=?", arrayOf(since.toString()), null)!!.use { messages ->
+                    while (messages.moveToNext()) {
+                        val id = messages.getLong(0)
+                        val text = StringBuilder()
+                        val images = mutableListOf<Long>()
+                        context.contentResolver.query(android.net.Uri.parse("content://mms/$id/part"), arrayOf("_id", "ct", "text"), null, null, null)!!.use { parts ->
+                            while (parts.moveToNext()) {
+                                if (parts.getString(1) == "text/plain") text.append(parts.getString(2).orEmpty())
+                                if (parts.getString(1).startsWith("image/")) images += parts.getLong(0)
+                            }
+                        }
+                        if (payloadSha256(text.toString()) == expected) {
+                            assertEquals(1, images.size)
+                            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            context.contentResolver.openInputStream(android.net.Uri.parse("content://mms/part/${images.single()}"))!!.use {
+                                android.graphics.BitmapFactory.decodeStream(it, null, bounds)
+                            }
+                            assertTrue(bounds.outWidth > 0 && bounds.outHeight > 0)
+                            copies++
+                        }
+                    }
+                }
+                if (copies == 0) delay(500)
+            }
+        }
+        assertEquals(1, copies)
+        log("MMS_RECEIVED_SHA256=$expected:copies=1:readableImages=1")
     }
 
     /** Step 1 of force stop: schedule soon, then the operator runs `am force-stop` and waits past the deadline. */

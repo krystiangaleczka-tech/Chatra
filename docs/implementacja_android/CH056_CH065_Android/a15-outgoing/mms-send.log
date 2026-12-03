@@ -1,0 +1,65 @@
+INSTRUMENTATION_STATUS: class=app.chatra.acceptance.DeviceAcceptanceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+app.chatra.acceptance.DeviceAcceptanceTest:
+INSTRUMENTATION_STATUS: test=realPhotoMmsUsesCarrierTransportAndSentProviderRow
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=app.chatra.acceptance.DeviceAcceptanceTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.IllegalArgumentException: Wybierz MMS. Transfer Chatra HD nie jest jeszcze dostępny.
+	at app.chatra.mms.MmsEngine.validate(MmsEngine.kt:138)
+	at app.chatra.telephony.PersistentSmsQueue.prepare$app(PersistentSmsQueue.kt:84)
+	at app.chatra.telephony.PersistentSmsQueue$prepare$1.invokeSuspend(PersistentSmsQueue.kt:16)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:798)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+
+INSTRUMENTATION_STATUS: stream=
+Error in realPhotoMmsUsesCarrierTransportAndSentProviderRow(app.chatra.acceptance.DeviceAcceptanceTest):
+java.lang.IllegalArgumentException: Wybierz MMS. Transfer Chatra HD nie jest jeszcze dostępny.
+	at app.chatra.mms.MmsEngine.validate(MmsEngine.kt:138)
+	at app.chatra.telephony.PersistentSmsQueue.prepare$app(PersistentSmsQueue.kt:84)
+	at app.chatra.telephony.PersistentSmsQueue$prepare$1.invokeSuspend(PersistentSmsQueue.kt:16)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:798)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+
+INSTRUMENTATION_STATUS: test=realPhotoMmsUsesCarrierTransportAndSentProviderRow
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 0,223
+There was 1 failure:
+1) realPhotoMmsUsesCarrierTransportAndSentProviderRow(app.chatra.acceptance.DeviceAcceptanceTest)
+java.lang.IllegalArgumentException: Wybierz MMS. Transfer Chatra HD nie jest jeszcze dostępny.
+	at app.chatra.mms.MmsEngine.validate(MmsEngine.kt:138)
+	at app.chatra.telephony.PersistentSmsQueue.prepare$app(PersistentSmsQueue.kt:84)
+	at app.chatra.telephony.PersistentSmsQueue$prepare$1.invokeSuspend(PersistentSmsQueue.kt:16)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:124)
+	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:586)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:798)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:717)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:704)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

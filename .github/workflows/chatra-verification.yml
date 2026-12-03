@@ -1,9 +1,9 @@
 name: Chatra domain, migrations and HD
 on:
   push:
-    paths: ["android/**", "backend/**", ".github/workflows/chatra-verification.yml"]
+    paths: ["android/**", "backend/**", "scripts/ch056_*", "scripts/ch064_*", ".github/workflows/chatra-verification.yml"]
   pull_request:
-    paths: ["android/**", "backend/**", ".github/workflows/chatra-verification.yml"]
+    paths: ["android/**", "backend/**", "scripts/ch056_*", "scripts/ch064_*", ".github/workflows/chatra-verification.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,40 @@ jobs:
         with:
           name: backend-results
           path: backend/results.xml
+  worker:
+    # Chatra HD na Cloudflare Workers: typy, paczka i ten sam kontrakt HTTP co pilot FastAPI.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/worker/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: npm ci
+        working-directory: backend/worker
+      - run: npm run typecheck && npx wrangler deploy --dry-run --outdir dist
+        working-directory: backend/worker
+      - run: python -m pip install -r requirements-dev.txt
+        working-directory: backend
+      - name: Contract tests against wrangler dev
+        working-directory: backend
+        run: |
+          (cd worker && npm run dev -- --ip 127.0.0.1 > wrangler.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null -X POST http://127.0.0.1:8787/__test/reset && break; sleep 1; done
+          CHATRA_WORKER_URL=http://127.0.0.1:8787 python -m pytest -q test_worker_contract.py --junitxml=worker-results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: worker-results
+          path: |
+            backend/worker-results.xml
+            backend/worker/wrangler.log
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -43,9 +77,24 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
-      - run: sdkmanager "platforms;android-37" "build-tools;36.1.0"
-      - run: ./gradlew :core:model:test :core:testing:test :app:testDemoDebugUnitTest :app:testFullDebugUnitTest :app:assembleDemoDebug :app:assembleFullDebug :app:lintFullDebug
+      - name: Verify device and APK harnesses
+        run: |
+          python3 -B scripts/ch056_test_telephony.py
+          python3 -B scripts/ch064_test_verify_apk.py
+      - run: sdkmanager "platforms;android-37.0" "build-tools;36.1.0"
+      - run: ./gradlew :core:model:test :core:testing:test :core:designsystem:testDebugUnitTest :app:testDemoDebugUnitTest :app:testFullDebugUnitTest :app:assembleDemoDebug :app:assembleFullDebug :app:assembleFullRelease :app:bundleFullRelease :app:lintDemoDebug :app:lintFullDebug
         working-directory: android
+      - name: Verify release APK
+        run: |
+          python3 scripts/ch064_verify_apk.py android/app/build/outputs/apk/full/release/app-full-release-unsigned.apk --build-tools "$ANDROID_HOME/build-tools/36.1.0" --output android/app/build/reports/release-verification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-release-candidates
+          path: |
+            android/app/build/outputs/apk/full/release/*-unsigned.apk
+            android/app/build/outputs/bundle/fullRelease/*.aab
+            android/app/build/outputs/mapping/fullRelease/mapping.txt
+            android/app/build/reports/release-verification.json
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -66,6 +115,8 @@ jobs:
             adb shell pm grant app.chatra android.permission.READ_PHONE_STATE
             adb shell pm grant app.chatra android.permission.POST_NOTIFICATIONS
             ./gradlew :core:database:connectedDebugAndroidTest :app:connectedFullDebugAndroidTest
+            adb shell wm dismiss-keyguard
+            ./gradlew :app:connectedDemoDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import app.chatra.ui.appearance.drawConversationPhoto
 import app.chatra.core.designsystem.background.CssBackground
 import app.chatra.core.designsystem.background.drawCssBackground
 import app.chatra.core.designsystem.component.ProvideBackdrop
@@ -77,20 +78,22 @@ fun ChatraScreen(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val tokens = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current
-    val resolvedBackground = if (tokens.dark || tokens.contrast || tokens.composition != "Glass") CssBackground(tokens.background, emptyList()) else background
+    val themedBackground = if (tokens.dark || tokens.contrast || tokens.composition != "Glass") CssBackground(tokens.background, emptyList()) else background
+    val resolvedBackground = app.chatra.ui.appearance.conversationBackground(themedBackground, tokens, app.chatra.ui.appearance.LocalConversationStyle.current)
+    val photo = app.chatra.ui.appearance.rememberConversationPhoto()
     val scene = rememberBackdrop()
     val page = rememberBackdrop()
     // Tło z warstwami radialnymi to kilka pełnoekranowych wypełnień gradientem w każdej klatce, w której
     // przesuwa się treść (na A15 ≈ 2,5 ms GPU na klatkę). Jest statyczne, więc HWUI trzyma je jako gotową
     // teksturę i tylko ją kopiuje. Szkło nadal próbkuje nagranie sceny, nie tę teksturę.
-    val cacheScene = resolvedBackground.layers.isNotEmpty()
+    val cacheScene = resolvedBackground.layers.isNotEmpty() || photo != null
     Box(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(page)) {
             Box(
                 Modifier.fillMaxSize()
                     .then(if (cacheScene) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier)
                     .backdropSource(scene)
-                    .drawBehind { drawCssBackground(resolvedBackground); sceneDecoration() },
+                    .drawBehind { drawCssBackground(resolvedBackground); drawConversationPhoto(photo, tokens.dark); sceneDecoration() },
             )
             ProvideBackdrop(scene) { content() }
         }

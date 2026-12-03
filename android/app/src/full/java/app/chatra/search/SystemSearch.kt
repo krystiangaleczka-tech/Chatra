@@ -157,7 +157,7 @@ class SystemSearch(private val db: ChatraDatabase, private val source: SearchSou
         check(source.allowed()) { "Brak dostępu do wiadomości." }
         val initial = query.text.isBlank() && !query.hasFilters
         val q = if (initial) query.copy(filter = SearchFilter.Codes, pageSize = 4) else query
-        emitAll(dao.observe(sql(q)).debounce(50).mapLatest { documents ->
+        emitAll(dao.observe(sql(q)).mapLatest { documents ->
             check(source.allowed())
             val page = documents.take(q.pageSize)
             val refs = page.map { ProviderMessageRef(it.kind, it.providerId, it.conversationId, it.timestamp, it.incoming, true, "") }

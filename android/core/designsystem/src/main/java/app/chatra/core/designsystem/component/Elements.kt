@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -35,8 +36,10 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.chatra.core.designsystem.icon.ChatraIcon
 import app.chatra.core.designsystem.icon.ChatraIcons
 import app.chatra.core.designsystem.icon.Icon
@@ -139,6 +142,11 @@ fun ChatraSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: St
 @Immutable
 data class DockTab(val label: String, val icon: ChatraIcon)
 
+@Composable
+fun dockHeight(): Dp = with(LocalDensity.current) {
+    if (fontScale > 1.3f) 40.sp.toDp() + 36.dp else 64.dp
+}
+
 /**
  * Dolny dock (S02/S06/S10): pigułka 62 (border-box, padding 4, gap 2) i okrągła akcja Nowa
  * wiadomość 62 + obramowanie 1 (64 łącznie), odstęp 10.
@@ -154,7 +162,7 @@ fun Dock(
     Row(modifier.semantics { contentDescription = "Główne sekcje" }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassSurface(
             GlassStyles.Dock, RoundedCornerShape(31.dp),
-            Modifier.weight(1f).height(62.dp),
+            Modifier.weight(1f).height(dockHeight() - 2.dp),
             shadows = listOf(Shadows.Dock),
         ) {
             Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -191,7 +199,7 @@ private fun RowScope.DockItem(tab: DockTab, active: Boolean, onClick: () -> Unit
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
         Icon(tab.icon, 24.dp, color, 1.9f)
-        BasicText(tab.label, style = chatraText(11f, if (active) 600 else 500, color = color))
+        BasicText(tab.label, style = chatraText(11f, if (active) 600 else 500, color = color).copy(textAlign = TextAlign.Center))
     }
 }
 

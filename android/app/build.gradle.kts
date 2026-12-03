@@ -14,6 +14,7 @@ val keystoreProperties = Properties().apply {
 val backendOrigin = providers.gradleProperty("chatraBackendOrigin").orElse("").get()
 val playProduct = providers.gradleProperty("chatraPlayProduct").orElse("").get()
 val hdPilot = providers.gradleProperty("chatraHdPilot").orElse("false").get().toBooleanStrict()
+val qaInstallation = providers.gradleProperty("chatraQa").orElse("false").get().toBooleanStrict()
 require(backendOrigin.isEmpty() || Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?").matches(backendOrigin))
 require(playProduct.isEmpty() || Regex("[a-z0-9_.]{1,100}").matches(playProduct))
 require(backendOrigin.isNotEmpty() || (!hdPilot && playProduct.isEmpty()))
@@ -70,6 +71,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (qaInstallation) applicationIdSuffix = ".qa"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -111,4 +115,6 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
+    "androidTestDemoImplementation"(platform(libs.compose.bom))
+    "androidTestDemoImplementation"("androidx.compose.ui:ui-test-junit4")
 }

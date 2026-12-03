@@ -1,0 +1,4 @@
+         1794597977.485 29421 29437 I ChatraDeviceQA: SMS_PAYLOAD_SHA256=0527e0ab5de495cea247c9dd745a0de78660c22e776045a86549f12a2959cba6
+         1794597977.494 29421 29437 I ChatraDeviceQA: SIM:slot=0:sub=1:embedded=false:active=1
+         1794597977.684 29421 29437 I ChatraDeviceQA: READY:880acad5-545d-4b4e-96ab-3ece9d9157d8:1794598047449:registered=true
+         1794598048.157 29421 29437 I ChatraDeviceQA: FINISHED:SENT:attempts=1:lateMs=124

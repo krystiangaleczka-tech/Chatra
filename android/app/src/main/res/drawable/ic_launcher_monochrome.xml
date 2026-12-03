@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikona tematyczna Androida 13+: kształt dymka z wyciętymi kropkami, kolor nadaje system. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF000000" android:fillType="evenOdd"
+        android:pathData="M44,32h20a14,14 0 0 1 14,14v10a14,14 0 0 1 -14,14h-14l-12,9l2,-9.6a14,14 0 0 1 -10,-13.4v-10a14,14 0 0 1 14,-14zM40.4,51a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0zM50.4,51a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0zM60.4,51a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0z" />
+</vector>

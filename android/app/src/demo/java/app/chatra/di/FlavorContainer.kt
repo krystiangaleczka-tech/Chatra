@@ -36,6 +36,7 @@ fun createContainer(app: Application, referenceFrame: Boolean, roleScenario: Str
     return object : AppContainer {
         override val templates = LocalTemplates(app)
         override val media = PrivateMediaStore(app)
+        override val gallery = DemoGallery(app, repo, media)
         override val notifications = notificationPrefs
         override val conversations = repo
         override val drafts = repo

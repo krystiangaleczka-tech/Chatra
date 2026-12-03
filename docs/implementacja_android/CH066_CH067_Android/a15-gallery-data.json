@@ -1,0 +1,16 @@
+{
+  "startedAtUtc": "2026-11-14T23:00:27.513910+00:00",
+  "package": "app.chatra.qa.validation",
+  "smsRoleBefore": [
+    "app.chatra.qa"
+  ],
+  "artifacts": {
+    "app-full-debug.apk": "717a82f5c55a9649e205296388efe73d88125176036a6dd452d856d9f91864bd",
+    "app-full-debug-androidTest.apk": "4406e878141c5ff04f0bd42adb8b6c639cda7105e21949c4cf4932ce37e3fe63"
+  },
+  "smsRoleAfter": [
+    "app.chatra.qa"
+  ],
+  "passed": true,
+  "finishedAtUtc": "2026-11-14T23:01:38.031987+00:00"
+}

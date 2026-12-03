@@ -1,0 +1,26 @@
+{
+  "checkedAtUtc": "2026-11-14T00:44:48.191701+00:00",
+  "payloadSha256": "bc29274747f5ab7b02093d9c94b189b67293f86399c464e2a5294be423d06299",
+  "passed": true,
+  "scope": "Live carrier photo MMS reception by Chatra QA, exact text and readable image",
+  "roleRestored": true,
+  "permissionsAfter": {
+    "READ_SMS": false,
+    "RECEIVE_SMS": false,
+    "RECEIVE_MMS": false,
+    "RECEIVE_WAP_PUSH": false,
+    "SEND_SMS": false,
+    "READ_CONTACTS": false,
+    "READ_PHONE_STATE": false,
+    "POST_NOTIFICATIONS": false
+  },
+  "permissionsRestored": true,
+  "matchedMessages": [
+    {
+      "providerMetadata": "Row: 0 _id=15, date=1794617141, msg_box=1, creator=app.chatra.qa",
+      "imageParts": "Row: 0 _id=24, ct=image/jpeg"
+    }
+  ],
+  "copies": 1,
+  "creatorVerified": true
+}

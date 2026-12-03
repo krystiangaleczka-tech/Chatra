@@ -32,6 +32,13 @@ W PDF uzupełnienie zaczyna się na stronie 24.
 
 ## Dokumentacja implementacji Android
 
+- [CH066–CH072 — galeria, kolaże, wygląd rozmowy, gesty skrzynki, nieprzeczytane, eksport i skrót, ikona, backend na Cloudflare](docs/implementacja_android/CH066_CH072_Wdrozenie_i_weryfikacja.md)
+- [Hosting backendu HD i dystrybucja (rozpoznanie 3.12.2026)](docs/implementacja_android/Hosting_i_dystrybucja.md), [wdrożenie na Cloudflare Workers](backend/worker/README.md)
+- [CH072 — TelephonyMessagingKit i alternatywny transport Androida](docs/implementacja_android/CH072_TelephonyMessagingKit_i_AMTS.md)
+
+- [CH056–CH065 i CH055 — telefonia A15, optymalizacja wyszukiwania, szczegóły rozmowy, CI i otwarte kryteria odbioru](docs/implementacja_android/CH056_CH065_Wdrozenie_i_weryfikacja.md)
+- [CH055 — bazowy audyt wizualny](docs/implementacja_android/CH055_Audyt_wizualny.md)
+
 - [CH045–CH049: Pro, backend pilota Chatra HD i wznawialny upload](docs/implementacja_android/CH045_CH049_Wdrozenie_i_weryfikacja.md)
 - [CH050–CH054: odbiór HD, linki, retencja i regresja bazy](docs/implementacja_android/CH050_CH054_Wdrozenie_i_weryfikacja.md)
 

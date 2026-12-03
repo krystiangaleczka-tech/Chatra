@@ -25,8 +25,8 @@ import app.chatra.local.PrivateMediaStore
 class SystemPlatform(private val context: Context) : ActivityPlatform, ObservableSmsRoleGate {
     companion object {
         const val ACTION_OPEN_SCHEDULED = "app.chatra.action.OPEN_SCHEDULED"
-        const val ACTION_OPEN_CONVERSATION = "app.chatra.action.OPEN_CONVERSATION"
-        const val EXTRA_CONVERSATION_ID = "app.chatra.extra.CONVERSATION_ID"
+        const val ACTION_OPEN_CONVERSATION = app.chatra.local.ConversationLinks.ACTION_OPEN_CONVERSATION
+        const val EXTRA_CONVERSATION_ID = app.chatra.local.ConversationLinks.EXTRA_CONVERSATION_ID
     }
     private val manager = context.getSystemService(RoleManager::class.java)
     private var activity = WeakReference<ComponentActivity>(null)

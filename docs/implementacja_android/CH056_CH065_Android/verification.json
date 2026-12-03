@@ -1,0 +1,314 @@
+{
+  "generatedAtUtc": "2026-11-13T20:25:18.814243+00:00",
+  "branch": "codex/ch056-ch065",
+  "baseCommit": "efc7016ae9bc891e675c67f973e37e95b73b4703",
+  "sourceFileSha256": {
+    ".github/workflows/ch006-fixtures.yml": "19c92c766bd0f71889f0afbb6d4a33c0b44f952f9bb72f8295c9eca9ec8f381b",
+    ".github/workflows/chatra-verification.yml": "288167cbea11aa94dff13e121457db703c2293d56208a9bd64767e3607c73255",
+    "android/app/build.gradle.kts": "26fabbb26f0db445e903ef295e8a3549cfd3dfc7d0d6306d9dca7662338d1dda",
+    "android/app/src/androidTestDemo/java/app/chatra/ui/ConversationDetailsTest.kt": "5bc50744d3aff06d326349179ce363c1f503261ff383c397f9f3508664189a99",
+    "android/app/src/androidTestFull/java/app/chatra/acceptance/BackupPolicyTest.kt": "026fcd348591476d951cb50aa7ee8850fa6fa380c74514c5068e1612f0af2cf7",
+    "android/app/src/androidTestFull/java/app/chatra/acceptance/DeviceAcceptanceTest.kt": "bf3abb2efe8d9b7b9a3157503dc8f7dbe6df9e3ff44dcf7212f97c0ec15d2635",
+    "android/app/src/androidTestFull/java/app/chatra/online/HdQueueTest.kt": "f29b3c8f4eba845bbad81d1ede73cdc44e6d5d459ef3c3b9a40ac24f0d3d074a",
+    "android/app/src/androidTestFull/java/app/chatra/online/InstallationKeyTest.kt": "5d88895c243a8de2b76e030a4a1354260e4c97eecb6fcb9eaf6554e9d448d301",
+    "android/app/src/androidTestFull/java/app/chatra/scheduling/NativeScheduleAlarmTest.kt": "a78afe09686756907f51c4faf7dfdd5209c5e407a35fb64e9c44fd6e10325c55",
+    "android/app/src/androidTestFull/java/app/chatra/search/SystemSearchTest.kt": "ab7fe4df73f12ba6a5b7e66e4104a12904ab9595aae34c38b83edac8aba0abeb",
+    "android/app/src/full/java/app/chatra/search/SystemSearch.kt": "bc5cae5fcd3a76b1245deccbabdc52f073a6bc6e1b3fd4c600c4df0af5db3b95",
+    "android/app/src/main/java/app/chatra/navigation/Navigator.kt": "1f7428a57fdc20fc22268ef5f747c509147e15ac75e14683175cbeb3f5a3cd53",
+    "android/app/src/main/java/app/chatra/navigation/Route.kt": "933d129496144ef5f1c489ea2ad932a535c997bf0a55efdb011bb5f82e879d38",
+    "android/app/src/main/java/app/chatra/ui/ChatraApp.kt": "eceb90450eccfde344eeb2ed4e7839810e50ad4f3368ee372696f76fbd30e473",
+    "android/app/src/main/java/app/chatra/ui/common/Sheet.kt": "025bd211e74d00738147fa48a555d6007440df74efcfdb1941834b2b847d3db8",
+    "android/app/src/main/java/app/chatra/ui/conversation/ConversationDetailsScreen.kt": "9faa1581c3851e3ffe5c5a44cb6ef527f6e95b8dcf821255830b2769b91426dd",
+    "android/app/src/main/java/app/chatra/ui/conversation/ConversationScreen.kt": "983890ad3daaa3357eb2a8f9a164646d7116a07f73163998e994f50c5f1c1bed",
+    "android/app/src/main/java/app/chatra/ui/extras/ExtrasSheet.kt": "c91951abc17b12dcba1aea17a7848c3a7877a50636f2faa035b9972b509f4bda",
+    "android/app/src/main/java/app/chatra/ui/inbox/InboxScreen.kt": "60ba67822f0cf8cb44a5bb5fdafab21c726ee5dffc659e599f73da72ea03321e",
+    "android/app/src/main/java/app/chatra/ui/newmessage/NewMessageScreen.kt": "0e2811af9a272b8482ed507a7395088910441f707a759da7ca7a58db2e01023a",
+    "android/app/src/main/java/app/chatra/ui/schedule/ScheduleSheet.kt": "eab4098f28514eb8ae8ed9274b08fed42c4cc1bbe5ecebc36f4fef45e0db1cb2",
+    "android/app/src/main/java/app/chatra/ui/scheduled/ScheduledScreen.kt": "14f86709f106c0e872eb84c51926dbd290aa90ca42e12e08ada4fa8272346174",
+    "android/app/src/main/java/app/chatra/ui/settings/SettingsScreen.kt": "54888669c2b9025dafbcf2eb6e2a9e22f4e59fbc976c2954f92d8d3a349e308f",
+    "android/app/src/main/res/xml/data_extraction_rules.xml": "a741f020cd696253ac5a3c1cfd17577d980e6a4b164de12699dc2796dcb4d778",
+    "android/app/src/test/java/app/chatra/di/NavigatorRestoreTest.kt": "51bd3c3445ad9b6898d1c4fbf96f0fd58077f31118f2e58cedfbbe121a8f11e4",
+    "android/core/designsystem/src/main/java/app/chatra/core/designsystem/component/Elements.kt": "92c62f11f5e3d1f367b600f1c5db99280fcaab3c6c860fd1a5e0b7e6ccc2088e",
+    "android/core/model/src/main/java/app/chatra/core/model/Search.kt": "6c675030ed50f979e00478d2b4cc6684fb553b1bd0ec2a4e27f41bb7803d14ca",
+    "scripts/ch055_capture.py": "3b065eb7e8856d1e25314feb58a5a94776ddc0361647fda0f90ea0bae7b89aff",
+    "scripts/ch055_compare.py": "4a33b2b432b5226be15456f6129db0f891a0036a72580c537714f6963c80df46",
+    "scripts/ch055_test_compare.py": "47ee7956a9686ef697afa04ca025e30721ec05bc28b1d2daac183e8e55269598",
+    "scripts/ch056_device_inventory.py": "76de1bfc35b254f7aa857be66109ef664e65aa792f1766f3eefea841c66b7683",
+    "scripts/ch056_telephony_pair.py": "452f93acfd44289f3c673599d78d9a6a1c29b058cdd538cd6f03f7f2a0aeec73",
+    "scripts/ch056_test_telephony.py": "9c319d5c117ee7dc865e22194384fede362d6887867889a925fde27b1a9c2af6",
+    "scripts/ch064_test_verify_apk.py": "5d234780de5213059b8a2fb4676d16510fc930da3d270f4f82d201e849ad163a",
+    "scripts/ch064_verify_apk.py": "334208948a34052da7002362d1c0e0fb2d6057ceca1bfa01934ddfe9cb470218",
+    "scripts/ch065_ui_smoke.py": "ddebe6ecb88b9c6bd6891b04ee519c19f19cad16281e1862949d73768fb35aee"
+  },
+  "sourceManifestSha256": "c6a252391b28d5c343ca5b3ecf2b68bb119bbd504badb840dab29b6b342407a8",
+  "build": {
+    "passed": true,
+    "log": "android-build.log",
+    "gradleWorkers": 2
+  },
+  "jvm": {
+    "suites": [
+      {
+        "module": "core/model",
+        "variant": "test",
+        "tests": 57,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "core/testing",
+        "variant": "test",
+        "tests": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "core/designsystem",
+        "variant": "testDebugUnitTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "app",
+        "variant": "testDemoDebugUnitTest",
+        "tests": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "module": "app",
+        "variant": "testFullDebugUnitTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "tests": 94
+  },
+  "lint": {
+    "demoDebug": {
+      "errors": 0,
+      "warnings": 22
+    },
+    "fullDebug": {
+      "errors": 0,
+      "warnings": 55
+    }
+  },
+  "backend": {
+    "passed": 18,
+    "failed": 0,
+    "junit": "backend-junit.xml"
+  },
+  "finalA15Core": {
+    "status": "interrupted_adb_connection",
+    "completedStatuses": 1,
+    "log": "a15-final-core-instrumentation.log",
+    "outcomeUnknown": true
+  },
+  "finalA15Ui": {
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "log": "a15-details-ui-instrumentation.log",
+    "scope": "Details and draft retention, rapid hardware typing, recipient reset, 1.3/2.0 font counter/filter/action geometry"
+  },
+  "earlierEmulator": {
+    "passed": 76,
+    "skipped": 10,
+    "failed": 0,
+    "sourceScope": "Before final changes. Completed before owner restricted further device tests to A15."
+  },
+  "roomMigrations": {
+    "passed": 4,
+    "failed": 0
+  },
+  "tools": {
+    "ch055": 9,
+    "ch056": 4,
+    "ch064": 5,
+    "ch006Smoke": true,
+    "ch002Integrity": true,
+    "ch020Catalog": true
+  },
+  "artifacts": {
+    "android/app/build/outputs/apk/demo/debug/app-demo-debug.apk": {
+      "sha256": "5d10be64a819131525c39709823d13a7e61ede790e2187240fefda366ac9ce98",
+      "bytes": 36615243
+    },
+    "android/app/build/outputs/apk/full/debug/app-full-debug.apk": {
+      "sha256": "f916a2765d383edeb1e5eb45d6d840f09649796caeb59abc640777a5e287a2b1",
+      "bytes": 41142744
+    },
+    "android/app/build/outputs/apk/full/release/app-full-release-unsigned.apk": {
+      "sha256": "3f2e43194e8cdcad5b57b5cdc57766518674436ccafb076f673d6c5bb17dca99",
+      "bytes": 4522152
+    },
+    "android/app/build/outputs/bundle/fullRelease/app-full-release.aab": {
+      "sha256": "559e17e5c700e6d7aed7307918a6fe32938fdc742e8b8912b9f04e642d1d8a73",
+      "bytes": 5922488
+    },
+    "/private/tmp/chatra-ch056-final-qa.apk": {
+      "sha256": "3cda128f2e095fb13bfe7a3480e48c20ac8c2265b5b129acdcf87cadc076f417",
+      "bytes": 41142752
+    },
+    "/private/tmp/chatra-ch056-final-tests.apk": {
+      "sha256": "24652e9fadf3da5dd35f4d04cb5bc45290d69bde6887a0ba50388439a912b277",
+      "bytes": 1735753
+    }
+  },
+  "fullProductAcceptance": "pending_external_dependencies_and_unlocked_ui",
+  "sessionRestoration": {
+    "markerFound": false,
+    "payloadSha256": "f0c45a81c9d4823a227f958c68cbdcaf146ef7f39d8def01d493d6b9dc7ab5ff",
+    "incomingPassed": null,
+    "smsRoleRestored": true,
+    "smsRoleHolders": [
+      "com.textra"
+    ],
+    "settingsRestored": {
+      "global/stay_on_while_plugged_in": true,
+      "system/screen_off_timeout": true
+    }
+  },
+  "incomingFollowUp20261114": {
+    "result": "exact_marker_absent",
+    "exactMarkerFound": false,
+    "instrumentationOutcome": "connection_lost_during_test",
+    "roleRestored": true,
+    "permissionsRestored": true,
+    "report": "a15-manual-incoming-retry.json"
+  },
+  "incomingHistoryRead20261114": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "payloadExact": true,
+    "copies": 1,
+    "deliveryReceiverPackage": "com.textra",
+    "report": "a15-manual-incoming-read.json",
+    "roleRestored": true,
+    "permissionsRestored": true
+  },
+  "incomingLive20261114": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "payloadExact": true,
+    "copies": 1,
+    "deliveryReceiverPackage": "app.chatra.qa",
+    "report": "a15-live-incoming.json",
+    "roleRestored": true,
+    "permissionsRestored": true
+  },
+  "incomingMmsLive20261114": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "copies": 1,
+    "readableImages": 1,
+    "deliveryReceiverPackage": "app.chatra.qa",
+    "report": "a15-live-incoming-mms.json",
+    "roleRestored": true,
+    "permissionsRestored": true
+  },
+  "latestBuild": {
+    "passed": true,
+    "log": "a15-adaptive-build.log",
+    "scope": "Adaptive fixes and typing fix, debug variants, full release APK/AAB, JVM and lint"
+  },
+  "detailsUiSmoke": {
+    "passed": true,
+    "checks": 7,
+    "report": "a15-details-smoke/report.json",
+    "scope": "Typing-fix build before adaptive layout adjustments"
+  },
+  "visualA15": {
+    "referenceCaptures": 20,
+    "referenceStable": 20,
+    "responsiveCaptures": 90,
+    "reviewedMatrixSheets": 9,
+    "report": "../CH055_Android/a15-after/comparison/report.json",
+    "formalPixelAcceptance": false
+  },
+  "adaptiveScroll": {
+    "labelPresencePassed": true,
+    "reviewedViewports": 14,
+    "fullControlVisibilityVerified": false,
+    "report": "a15-large-font-scroll/report.json"
+  },
+  "renderPerformance": {
+    "buildType": "demoDebug",
+    "glassP95Ms": 50.323372,
+    "matteP95Ms": 43.53662,
+    "formal60HzReleaseAcceptance": "pending",
+    "report": "a15-render-performance/report.json"
+  },
+  "visualSessionRestoration": {
+    "startedAtUtc": "2026-11-14T01:31:55.113859+00:00",
+    "stages": [
+      "reference",
+      "comparison",
+      "responsive",
+      "render-performance"
+    ],
+    "restorationErrors": [],
+    "notificationSettingsRestored": true,
+    "screenSettingsRestored": {
+      "global/stay_on_while_plugged_in": true,
+      "system/screen_off_timeout": true
+    },
+    "nightMode": "Night mode: custom_schedule",
+    "nightCustomType": "0",
+    "fontScale": "1.0",
+    "size": "Physical size: 1080x2340",
+    "density": "Physical density: 450\nOverride density: 420",
+    "finishedAtUtc": "2026-11-14T01:50:07.439039+00:00"
+  },
+  "talkBackManual": {
+    "status": "completed_by_owner_acceptance",
+    "readerInstalled": true,
+    "readerBound": true,
+    "touchExplorationActive": true,
+    "keyguardShowing": false,
+    "ownerAvailableForListening": true,
+    "recoveryFilePresent": true,
+    "firstAttemptRestored": true,
+    "firstAttemptReport": "a15-talkback-first-attempt.json",
+    "apkSha256": "67053b1da89c21741838e196052fa42086e295577907176e574dbd0c98b509dc",
+    "startedAtUtc": "2026-11-14T10:48:45.742730+00:00",
+    "ownerConfirmedVoice": true,
+    "ownerConfirmedSendWithReader": true,
+    "sendConfirmedAtUtc": "2026-11-14T10:53:43.858813+00:00",
+    "ownerConfirmedExactSentBody": true,
+    "ownerReportedSearchMissing": true,
+    "ownerReportedSlowExitAndKeyboard": true,
+    "scheduleWithReader": "accepted_without_completed_manual_flow",
+    "handoffEndedAtUtc": "2026-11-14T11:02:09.288386+00:00",
+    "ownerAcceptedComplete": true,
+    "ownerDecision": "zapisz jako dokonczony",
+    "settingsRestoredAfterSession": true,
+    "restorationReport": "a15-talkback-session.json",
+    "subsequentPhoneBaseline": {
+      "smsRole": "app.chatra.qa",
+      "buildType": "release",
+      "debuggable": false,
+      "screenOffTimeoutMs": 300000,
+      "stayOn": 0,
+      "readerEnabled": false
+    }
+  },
+  "earlierA15Core": {
+    "passed": 16,
+    "failed": 0,
+    "skipped": 0,
+    "installedBuildsVerified": true,
+    "scope": "Completed 16-test run before subsequent UI corrections, confirmed in earlier tool output"
+  }
+}

@@ -1,6 +1,30 @@
 package app.chatra.ui.inbox
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -93,22 +118,50 @@ fun InboxScreen(
     onSearch: () -> Unit,
     onMore: () -> Unit,
     dock: MainDock,
+    onDetails: (ConversationId) -> Unit = {},
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val chrome = LocalChrome.current
     val container = app.chatra.ui.LocalContainer.current
+    val scope = rememberCoroutineScope()
+    val notifications by container.notifications.value.collectAsStateWithLifecycle()
+    val blocks by container.organization.blocked.collectAsStateWithLifecycle()
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val performer = remember(container, appContext) {
+        val shortcuts = app.chatra.local.ConversationShortcuts(appContext)
+        InboxActionPerformer(container.conversations, container.notifications, container.organization, container.clock) { shortcuts.disable(it) }
+    }
+    var notice by remember { mutableStateOf<ActionResult?>(null) }
+    val accessibility = androidx.compose.ui.platform.LocalAccessibilityManager.current
+    LaunchedEffect(notice) {
+        val current = notice ?: return@LaunchedEffect
+        // 8 s jak pasek z działaniem; TalkBack i ustawienia „Czas na reakcję” mogą go wydłużyć.
+        delay(accessibility?.calculateRecommendedTimeoutMillis(8_000, containsIcons = false, containsText = true, containsControls = current.undo != null) ?: 8_000)
+        notice = null
+    }
+    val rowContext = RowContext(performer, onOpen, onDetails, { notice = it }, notifications, blocks.map { it.id }.toSet(), container.organization.editable)
     // Elementy listy przed kartą rozmów: nagłówek, [wersja testowa], wyszukiwarka, filtr.
     val cardStart = if (container.isDemo) 3 else 4
     ChatraScreen(
         Backgrounds.Inbox,
-        floating = { dock.Render(Modifier.align(Alignment.BottomStart)) },
+        floating = {
+            dock.Render(Modifier.align(Alignment.BottomStart))
+            notice?.let { current ->
+                UndoBar(current, Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = chrome.bottom(26.dp) + app.chatra.core.designsystem.component.dockHeight() + 12.dp)) { undo ->
+                    notice = null
+                    scope.launch {
+                        try { undo() } catch (c: CancellationException) { throw c } catch (_: Exception) { notice = ActionResult("Nie udało się cofnąć zmiany.", null) }
+                    }
+                }
+            }
+        },
     ) {
         // Własny Box: zIndex szkła porządkuje je tylko względem listy, nie względem tła ekranu.
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + 64.dp + 16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + app.chatra.core.designsystem.component.dockHeight() + 16.dp),
             ) {
                 item("header") { Box(Modifier.padding(bottom = SectionGap)) { Header(onMore) } }
                 if (!container.isDemo) item("development") {
@@ -123,7 +176,7 @@ fun InboxScreen(
                 }
                 item("search") { Box(Modifier.padding(bottom = SectionGap)) { SearchField(onSearch) } }
                 item("filter") { Box(Modifier.padding(bottom = SectionGap)) { Filter(state.filter, state.unreadConversations, model::setFilter) } }
-                conversationCard(state, onOpen)
+                conversationCard(state, rowContext)
             }
             // Mierzone po liście (czyta jej świeży układ w tym samym przebiegu), rysowane pod nią.
             ConversationCardGlass(listState, cardStart, Modifier.zIndex(-1f))
@@ -142,7 +195,7 @@ private val CardInset = 16.dp
  * Wiersze karty jako osobne elementy listy: komponowane i mierzone są tylko widoczne rozmowy,
  * a nie wszystkie naraz (setki wierszy w jednym elemencie dawały klatki po kilka sekund).
  */
-private fun LazyListScope.conversationCard(state: InboxState, onOpen: (ConversationId) -> Unit) {
+private fun LazyListScope.conversationCard(state: InboxState, context: RowContext) {
     when {
         state.loading -> item("card-status", contentType = "status") { EmptyLine("Wczytujemy rozmowy z telefonu…") }
         state.pinned.isEmpty() && state.others.isEmpty() -> item("card-status", contentType = "status") {
@@ -151,11 +204,11 @@ private fun LazyListScope.conversationCard(state: InboxState, onOpen: (Conversat
         else -> {
             if (state.pinned.isNotEmpty()) {
                 item("label-pinned", contentType = "label") { GroupLabel("Przypięte", divider = false) }
-                items(state.pinned, key = { "c:" + it.id.value }, contentType = { "row" }) { ConversationRow(it, onOpen) }
+                items(state.pinned, key = { "c:" + it.id.value }, contentType = { "row" }) { ConversationRow(it, context) }
             }
             if (state.others.isNotEmpty()) {
                 item("label-others", contentType = "label") { GroupLabel("Pozostałe", divider = state.pinned.isNotEmpty()) }
-                items(state.others, key = { "c:" + it.id.value }, contentType = { "row" }) { ConversationRow(it, onOpen) }
+                items(state.others, key = { "c:" + it.id.value }, contentType = { "row" }) { ConversationRow(it, context) }
             }
         }
     }
@@ -277,42 +330,46 @@ private fun Header(onMore: () -> Unit) {
 private fun SearchField(onSearch: () -> Unit) {
     GlassSurface(
         GlassStyles.Control, RoundedCornerShape(23.dp),
-        Modifier.fillMaxWidth().height(46.dp).semantics { role = Role.Button; contentDescription = "Szukaj kontaktu, treści lub kodu" }.pressable(onSearch),
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).semantics { role = Role.Button; contentDescription = "Szukaj kontaktu, treści lub kodu" }.pressable(onSearch),
         shadows = listOf(Shadows.Search),
     ) {
-        Row(Modifier.fillMaxHeight().padding(start = 15.dp, end = 15.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 46.dp).padding(start = 15.dp, end = 15.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(ChatraIcons.Search, 19.dp, ChatraColors.TextSecondary, 2f)
-            BasicText("Szukaj kontaktu, treści lub kodu", style = chatraText(17f, color = ChatraColors.TextSecondary), maxLines = 1)
+            BasicText("Szukaj kontaktu, treści lub kodu", Modifier.weight(1f).padding(vertical = 8.dp), style = chatraText(17f, color = ChatraColors.TextSecondary))
         }
     }
 }
 
 @Composable
 private fun Filter(filter: InboxFilter, unread: Int, onSelect: (InboxFilter) -> Unit) {
+    val largeFont = LocalDensity.current.fontScale > 1.15f
     GlassSurface(
         GlassStyles.Segment, RoundedCornerShape(20.dp),
-        Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = "Filtr rozmów" },
+        Modifier.fillMaxWidth().then(if (largeFont) Modifier else Modifier.height(40.dp)).semantics { contentDescription = "Filtr rozmów" },
     ) {
-        Row(Modifier.fillMaxSize().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            SegmentButton("Wszystkie", filter == InboxFilter.All) { onSelect(InboxFilter.All) }
-            SegmentButton("Nieprzeczytane · $unread", filter == InboxFilter.Unread) { onSelect(InboxFilter.Unread) }
+        if (largeFont) {
+            Column(Modifier.fillMaxWidth().padding(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                SegmentButton("Wszystkie", filter == InboxFilter.All, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { onSelect(InboxFilter.All) }
+                SegmentButton("Nieprzeczytane · $unread", filter == InboxFilter.Unread, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { onSelect(InboxFilter.Unread) }
+            }
+        } else Row(Modifier.fillMaxSize().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentButton("Wszystkie", filter == InboxFilter.All, Modifier.weight(1f).fillMaxHeight()) { onSelect(InboxFilter.All) }
+            SegmentButton("Nieprzeczytane · $unread", filter == InboxFilter.Unread, Modifier.weight(1f).fillMaxHeight()) { onSelect(InboxFilter.Unread) }
         }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.SegmentButton(text: String, active: Boolean, onClick: () -> Unit) {
+private fun SegmentButton(text: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(17.dp)
     Box(
-        Modifier
-            .weight(1f)
-            .fillMaxHeight()
+        modifier
             .then(if (active) Modifier.cssShadow(shape, Shadows.SegmentThumb).clip(shape).background(app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.surface) else Modifier)
             .semantics { role = Role.Tab; selected = active }
             .pressable(onClick),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text, style = chatraText(15f, if (active) 600 else 500, color = if (active) ChatraColors.TextPrimary else ChatraColors.TextTertiary))
+        BasicText(text, Modifier.padding(vertical = 4.dp), style = chatraText(15f, if (active) 600 else 500, color = if (active) ChatraColors.TextPrimary else ChatraColors.TextTertiary))
     }
 }
 
@@ -330,47 +387,148 @@ private fun EmptyLine(text: String) {
     BasicText(text, Modifier.padding(18.dp), style = ChatraType.Preview)
 }
 
+/** Zależności wierszy wspólne dla całej listy (CH069). */
+private class RowContext(
+    val performer: InboxActionPerformer,
+    val onOpen: (ConversationId) -> Unit,
+    val onDetails: (ConversationId) -> Unit,
+    val onResult: (ActionResult) -> Unit,
+    val notifications: app.chatra.core.model.NotificationPrefs,
+    val blockedKeys: Set<String>,
+    val canBlock: Boolean,
+)
+
+private val SwipeThreshold = 88.dp
+private val SwipeLimit = 148.dp
+
 @Composable
-private fun ConversationRow(row: ConversationSummary, onOpen: (ConversationId) -> Unit) {
+private fun ConversationRow(row: ConversationSummary, context: RowContext) {
     val unread = row.isUnread
     val container = app.chatra.ui.LocalContainer.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth()
-            .semantics(mergeDescendants = true) { role = Role.Button }
-            .combinedClickable(interactionSource = null, indication = null, onClick = { onOpen(row.id) }, onLongClickLabel = "Akcje rozmowy", onLongClick = { menu = true })
-            .padding(horizontal = 16.dp, vertical = if (app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.compact) 4.dp else 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val (content, tone) = avatarFor(row)
-        Avatar(content, tone)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BasicText(row.title, Modifier.weight(1f, fill = false), style = if (unread) ChatraType.ContactNameUnread else ChatraType.ContactName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (row.pinned) Box(Modifier.semantics { contentDescription = "Przypięta" }) { Icon(ChatraIcons.Pin, 13.dp, ChatraColors.TextSecondary, 2f) }
-                if (ConversationSummary.Tag.Code in row.tags) SmallTag("Kod")
-                Spacer(Modifier.weight(1f))
-                BasicText(
-                    formatListTime(row.lastActivity),
-                    style = if (unread) chatraText(13f, 600) else chatraText(13f, color = ChatraColors.TextSecondary),
-                )
-            }
-            if (!container.referenceFrame && row.isUnknownSender) BasicText("Nieznany nadawca", style = ChatraType.Meta)
-            Preview(row, unread)
+    var pending by remember { mutableStateOf<InboxAction?>(null) }
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val threshold = with(density) { SwipeThreshold.toPx() }
+    val limit = with(density) { SwipeLimit.toPx() }
+    val haptics = LocalHapticFeedback.current
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var armed by remember { mutableStateOf(false) }
+    val now = container.clock.now().toEpochMilli()
+    val muted = context.notifications.muted(row.id.value, now)
+    val people = row.participants.map { app.chatra.core.model.recipientKey(it.address.raw) }
+    val blocked = row.blocked || people.isNotEmpty() && people.all { it in context.blockedKeys }
+    val actions = menuActions(row, muted, blocked, context.canBlock)
+
+    fun run(action: InboxAction, mute: MuteDuration = MuteDuration.Forever) {
+        if (action == InboxAction.Details) { context.onDetails(row.id); return }
+        scope.launch {
+            try { context.performer.perform(action, row, mute)?.let(context.onResult) }
+            catch (c: CancellationException) { throw c }
+            catch (_: Exception) { context.onResult(ActionResult("Nie udało się zapisać zmiany. Spróbuj ponownie.", null)) }
         }
     }
-    if (menu) app.chatra.ui.common.ChoiceDialog(row.title, listOf(if (unread) "Oznacz jako przeczytane" else "Oznacz jako nieprzeczytane", if (row.pinned) "Odepnij" else "Przypnij", "Anuluj"), { option ->
-        scope.launch {
-            runCatching {
-                when (option) {
-                    0 -> if (unread) container.conversations.markRead(row.id) else container.conversations.markUnread(row.id)
-                    1 -> container.conversations.setPinned(row.id, !row.pinned)
+    fun request(action: InboxAction) { if (action.needsConfirmation()) pending = action else run(action) }
+
+    val measurer = rememberTextMeasurer()
+    val labelStyle = chatraText(14f, 600, color = Color.White)
+    val readText = remember(unread, labelStyle) { measurer.measure(if (unread) "Przeczytane" else "Nieprzeczytane", labelStyle) }
+    val pinText = remember(row.pinned, labelStyle) { measurer.measure(if (row.pinned) "Odepnij" else "Przypnij", labelStyle) }
+    val readColor = ChatraColors.Accent
+    val pinColor = ChatraColors.Decision
+    val edge = with(density) { 16.dp.toPx() }
+    Box(
+        Modifier.fillMaxWidth().clipToBounds()
+            .drawBehind {
+                val x = dragX
+                if (x == 0f) return@drawBehind
+                val startToEnd = (x > 0f) != rtl
+                val width = abs(x)
+                val left = if (x > 0f) 0f else size.width - width
+                val active = width >= threshold
+                drawRect((if (startToEnd) readColor else pinColor).copy(alpha = if (active) 1f else .6f), Offset(left, 0f), Size(width, size.height))
+                val text = if (startToEnd) readText else pinText
+                if (text.size.width + edge * 1.5f < width) {
+                    val tx = if (x > 0f) edge else size.width - edge - text.size.width
+                    drawText(text, topLeft = Offset(tx, (size.height - text.size.height) / 2f))
                 }
             }
+            .draggable(
+                orientation = Orientation.Horizontal,
+                state = rememberDraggableState { delta ->
+                    val next = (dragX + delta).coerceIn(-limit, limit)
+                    val nowArmed = abs(next) >= threshold
+                    if (nowArmed != armed) {
+                        armed = nowArmed
+                        if (nowArmed) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                    dragX = next
+                },
+                onDragStopped = {
+                    val x = dragX
+                    if (abs(x) >= threshold) request(swipeAction(if ((x > 0f) != rtl) SwipeDirection.StartToEnd else SwipeDirection.EndToStart))
+                    armed = false
+                    animate(x, 0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { value, _ -> dragX = value }
+                },
+            ),
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .graphicsLayer { translationX = dragX }
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    customActions = actions.map { action -> CustomAccessibilityAction(actionLabel(action, row)) { request(action); true } }
+                }
+                .combinedClickable(interactionSource = null, indication = null, onClick = { context.onOpen(row.id) }, onLongClickLabel = "Akcje rozmowy", onLongClick = { menu = true })
+                .padding(horizontal = 16.dp, vertical = if (app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.compact) 4.dp else 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val (content, tone) = avatarFor(row)
+            Avatar(content, tone)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BasicText(row.title, Modifier.weight(1f, fill = false), style = if (unread) ChatraType.ContactNameUnread else ChatraType.ContactName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (row.pinned) Box(Modifier.semantics { contentDescription = "Przypięta" }) { Icon(ChatraIcons.Pin, 13.dp, ChatraColors.TextSecondary, 2f) }
+                        if (muted) SmallTag("Wyciszona")
+                        if (ConversationSummary.Tag.Code in row.tags) SmallTag("Kod")
+                    }
+                    BasicText(
+                        formatListTime(row.lastActivity),
+                        style = if (unread) chatraText(13f, 600) else chatraText(13f, color = ChatraColors.TextSecondary),
+                    )
+                }
+                if (!container.referenceFrame && row.isUnknownSender) BasicText("Nieznany nadawca", style = ChatraType.Meta)
+                Preview(row, unread)
+            }
         }
-    }, { menu = false })
+    }
+    if (menu) app.chatra.ui.common.ChoiceDialog(row.title, actions.map { actionLabel(it, row) }, { index -> actions.getOrNull(index)?.let(::request) }, { menu = false })
+    when (pending) {
+        InboxAction.Mute -> app.chatra.ui.common.ChoiceDialog("Wycisz powiadomienia tej rozmowy", MuteDuration.entries.map { it.label }, { index ->
+            MuteDuration.entries.getOrNull(index)?.let { run(InboxAction.Mute, it) }
+        }, { pending = null })
+        InboxAction.Block -> app.chatra.ui.common.ChoiceDialog("Zablokować lokalnie uczestników? Historia pozostanie, a powiadomienia zostaną wyłączone.", listOf("Zablokuj"), {
+            run(InboxAction.Block)
+        }, { pending = null })
+        InboxAction.Trash -> app.chatra.ui.common.ChoiceDialog("Przenieść dotychczasowe wiadomości do kosza na 30 dni? Nowe wiadomości pozostaną widoczne.", listOf("Przenieś do kosza"), {
+            run(InboxAction.Trash)
+        }, { pending = null })
+        else -> Unit
+    }
+}
+
+/** Komunikat po szybkim działaniu; „Cofnij” tylko dla zmian odwracalnych. */
+@Composable
+private fun UndoBar(result: ActionResult, modifier: Modifier, onUndo: (suspend () -> Unit) -> Unit) {
+    GlassSurface(GlassStyles.Card, RoundedCornerShape(20.dp), modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BasicText(result.message, Modifier.weight(1f).padding(vertical = 6.dp), style = chatraText(15f, 600))
+            result.undo?.let { undo -> app.chatra.ui.common.TextAction("Cofnij", { onUndo(undo) }, Modifier.heightIn(min = 48.dp)) }
+        }
+    }
 }
 
 @Composable

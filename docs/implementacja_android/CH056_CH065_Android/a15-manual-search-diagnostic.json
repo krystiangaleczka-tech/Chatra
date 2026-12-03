@@ -1,0 +1,11 @@
+{
+  "startedAtUtc": "2026-11-14T11:04:40.754134+00:00",
+  "installedAppChanged": false,
+  "restorationErrors": [],
+  "processExitCode": 0,
+  "instrumentationPassed": false,
+  "roleRestored": true,
+  "permissionsRestored": true,
+  "timeoutRestored": true,
+  "finishedAtUtc": "2026-11-14T11:05:17.053835+00:00"
+}

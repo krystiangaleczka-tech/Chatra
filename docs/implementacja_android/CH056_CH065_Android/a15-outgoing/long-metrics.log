@@ -1,0 +1,4 @@
+         1794597970.372 29319 29334 I ChatraDeviceQA: SIM:slot=0:sub=1:embedded=false:active=1
+         1794597972.800 29319 29334 I ChatraDeviceQA: SMS_RESULT:correlationId=af47ec04-9715-403d-8a0e-548e1a723d98:state=SENT:attempts=1
+         1794597972.802 29319 29334 I ChatraDeviceQA: SMS_PAYLOAD_SHA256=d53d84cf721a7febe9f7188c4700596b830ebf129ae5a60e02bc1d2d3f96dc3e
+         1794597973.597 29319 29334 I ChatraDeviceQA: SMS_DELIVERED:correlationId=af47ec04-9715-403d-8a0e-548e1a723d98

@@ -1,0 +1,47 @@
+{
+  "before": {
+    "indexMs": 77249,
+    "p95Ms": 350.179923
+  },
+  "after": {
+    "indexMs": 23459,
+    "p50Ms": 212.982692,
+    "p95Ms": 237.943769,
+    "p99Ms": 296.847385
+  },
+  "task": "CH059",
+  "device": "Samsung SM-A156B, API 36, Orange",
+  "scenario": {
+    "documents": 50000,
+    "querySamples": 40,
+    "source": "synthetic SearchSource",
+    "database": "Room in-memory",
+    "buildType": "fullDebug, isolated QA package",
+    "power": "awake and plugged in",
+    "keyguard": "locked"
+  },
+  "targetP95Ms": 300,
+  "targetMetInThisScenario": true,
+  "intermediateRegexOnly": {
+    "indexMs": 24825,
+    "p95Ms": 321.538461
+  },
+  "improvement": {
+    "indexPercent": 69.63,
+    "queryP95Percent": 32.05
+  },
+  "afterReplicates": [
+    {
+      "indexMs": 24560,
+      "p50Ms": 222.901538,
+      "p95Ms": 242.681846,
+      "p99Ms": 246.18
+    },
+    {
+      "indexMs": 23459,
+      "p50Ms": 212.982692,
+      "p95Ms": 237.943769,
+      "p99Ms": 296.847385
+    }
+  ]
+}

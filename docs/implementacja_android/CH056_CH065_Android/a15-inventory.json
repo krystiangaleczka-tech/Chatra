@@ -1,0 +1,33 @@
+{
+  "task": "CH056",
+  "capturedAt": "2026-11-13T18:49:43.106771+00:00",
+  "deviceIdSha256": "ad7c44c94d86ddeee87bd8271d6f45f8bb8af84171801a6b06b3963b0b5520b5",
+  "environmentKind": "physical",
+  "properties": {
+    "ro.product.manufacturer": "samsung",
+    "ro.product.model": "SM-A156B",
+    "ro.build.fingerprint": "samsung/a15xeea/a15x:16/BP4A.251205.006/A156BXXSBEZG1:user/release-keys",
+    "ro.build.version.release": "16",
+    "ro.build.version.sdk": "36",
+    "ro.build.version.security_patch": "2026-07-05",
+    "ro.hardware": "mt6835",
+    "ro.kernel.qemu": "0",
+    "gsm.operator.alpha": "Orange,",
+    "gsm.operator.numeric": "26003,",
+    "gsm.sim.state": "LOADED,ABSENT",
+    "persist.sys.timezone": "Europe/Warsaw"
+  },
+  "displaySize": "Physical size: 1080x2340",
+  "density": "Physical density: 450\nOverride density: 420",
+  "smsRoleHolders": [
+    "com.textra"
+  ],
+  "permissions": {
+    "READ_SMS": false,
+    "SEND_SMS": false,
+    "READ_PHONE_STATE": false,
+    "READ_CONTACTS": false,
+    "POST_NOTIFICATIONS": false
+  },
+  "telephonyAcceptance": "not-run"
+}

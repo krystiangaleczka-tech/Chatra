@@ -1,0 +1,19 @@
+{
+  "startedAtUtc": "2026-11-14T10:47:42.767147+00:00",
+  "package": "app.chatra.qa",
+  "reader": "com.samsung.android.accessibility.talkback/com.samsung.android.marvin.talkback.TalkBackService",
+  "restorationErrors": [],
+  "touchExplorationActive": true,
+  "apkSha256": "67053b1da89c21741838e196052fa42086e295577907176e574dbd0c98b509dc",
+  "endReason": "operator_finished",
+  "roleRestored": true,
+  "permissionsRestored": true,
+  "settingsRestored": {
+    "secure/enabled_accessibility_services": true,
+    "secure/accessibility_enabled": true,
+    "secure/touch_exploration_enabled": true,
+    "system/screen_off_timeout": true,
+    "global/heads_up_notifications_enabled": true
+  },
+  "finishedAtUtc": "2026-11-14T11:02:13.485790+00:00"
+}

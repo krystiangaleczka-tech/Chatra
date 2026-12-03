@@ -1,0 +1,14 @@
+{
+  "task": "CH065",
+  "package": "app.chatra.demo",
+  "checks": {
+    "detailsThroughConversationHeader": true,
+    "mutedStatus": true,
+    "draftRetained": true,
+    "visibleMessageBoundsRetained": true,
+    "alphanumericParticipantsShown": true,
+    "alphanumericCallDisabled": false,
+    "groupParticipantsShown": true
+  },
+  "passed": false
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dymek rozmowy w strefie bezpiecznej 66 dp; trzy kropki w kolorze akcentu. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#26000A33"
+        android:pathData="M45,34.5h20a14,14 0 0 1 14,14v10a14,14 0 0 1 -14,14h-14l-12,9l2,-9.6a14,14 0 0 1 -10,-13.4v-10a14,14 0 0 1 14,-14z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M44,32h20a14,14 0 0 1 14,14v10a14,14 0 0 1 -14,14h-14l-12,9l2,-9.6a14,14 0 0 1 -10,-13.4v-10a14,14 0 0 1 14,-14z" />
+    <path android:fillColor="#FF0A6CFF"
+        android:pathData="M40.4,51a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0zM50.4,51a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0zM60.4,51a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0z" />
+</vector>

@@ -659,6 +659,8 @@ Odbiór: każdy ekran spełnia kontrakt 1 do 1, wyjątki tylko jawnie uzgodnione
 
 **Odbiór rozszerzony:** Galeria, karta kontaktu, lokalny wygląd i gesty mają zatwierdzone referencje UX; wzorce S01–S10 nie zostały potajemnie zmienione.
 
+**Stan 13.11.2026:** Bazowe porównanie 10 ekranów × 2 i 161 ROI, poprawki układów oraz narzędzia gotowe. Nowe obrazy, GPU, zatwierdzenie UX i zgodność 1 do 1 wymagają dalszego odbioru. [Raport weryfikacji](CH055_Audyt_wizualny.md).
+
 
 ### CH056 Przetestować rzeczywistą telefonię
 
@@ -668,6 +670,9 @@ Wykonanie: macierz fizycznych telefonów/SIM/operatorów z CH001. SMS/MMS w obu 
 
 Odbiór: raport dostarczenia i odbioru oraz lista wspieranych konfiguracji; brak uznania emulatora za dowód MMS. Weryfikacja: zapis wersji OS/operatora i wyników dla każdej kombinacji, regresja po poprawkach.
 
+**Stan 14.11.2026:** Na A15/Orange zaliczono SMS krótki, Unicode i długi z DELIVERED, harmonogram oraz SMS i zdjęcie MMS w obu kierunkach. Bezpośredni odbiór przez Chatrę potwierdza zgodny tekst i jedną kopię. Inni operatorzy, dwa SIM, grupy i awarie sieci pozostają otwarte. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
+
+
 ### CH057 Przetestować alarmy i awarie wysyłki
 
 **P0 · QA i Android · 3–4 osobodni · zależności CH028 CH035 CH036 CH037**
@@ -676,6 +681,9 @@ Wykonanie: zabicie procesu, restart, force stop, Doze, brak odblokowania, cofni�
 
 Odbiór: brak niejawnego ponowienia przy niepewności i brak wysyłki po skutecznym anulowaniu; zaległości trafiają do właściwej polityki. Weryfikacja: rejestrowane zdarzenia z correlationId bez treści oraz porównanie liczby rzeczywistych wiadomości.
 
+**Stan 13.11.2026:** Doze, restart i force stop zaliczone w emulatorze, jeden zaplanowany SMS zaliczony na A15. Fizyczny restart z blokadą, utrata SIM i macierz OEM pozostają otwarte. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
+
+
 ### CH058 Przetestować HD end to end i bezpieczeństwo
 
 **P0 · QA i bezpieczeństwo · 3–5 osobodni · zależności CH047 CH048 CH050 CH051 CH052 CH053**
@@ -683,6 +691,10 @@ Odbiór: brak niejawnego ponowienia przy niepewności i brak wysyłki po skutecz
 Wykonanie: dwa Androidy i odbiorca linku, duże pliki, hash oryginału, sanityzacja GPS, offline/resume/expiry/revoke. Negatywna autoryzacja, enumeracja, replay, tokeny i logi. Ocenić stronę linku i push. Zweryfikować usuwanie zgodnie z retencją oraz spójność komunikatów.
 
 Odbiór: brak wycieków i zgodność całego przepływu, receipt dopiero po rzeczywistym pobraniu. Weryfikacja: niezależny odczyt metadanych i SHA256, niedozwolone dostępy odrzucone, awaria API nie uruchamia MMS.
+
+**Stan 13.11.2026:** Backend i kontrolowane kolejki Androida zaliczają testy lokalne. Dwa klienty, HTTPS, OTP, Play, FCM i odbiorca linku wymagają stagingu. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
+
+**Stan 3.12.2026:** backend przeniesiony na Cloudflare Workers (backend/worker), 14 testów kontraktu HTTP zaliczonych lokalnie; HTTPS end to end czeka na wdrożenie i Twilio. [Hosting i dystrybucja](Hosting_i_dystrybucja.md).
 
 ### CH059 Zmierzyć i poprawić wydajność
 
@@ -695,6 +707,8 @@ Odbiór: raport liczbowy i spełnione lub jawnie ponownie uzgodnione cele, bez r
 **Uzupełnienie UX 29.10.2026:** Profilować galerię przy 67 i 1000 załączników, kolaże wielu zdjęć, skok do wiadomości źródłowej, gesture actions i aktualizację tła. Pamiętać o oddzielnych bitmapach miniatur i oryginałów.
 
 **Odbiór rozszerzony:** Nie ma wycieków bitmap ani blokowania UI przy szybkim przełączaniu filtrów i otwieraniu galerii.
+
+**Stan 13.11.2026:** A15 przy 50 tys. wiadomości osiąga indeks 23 459 ms i zapytania P95 237,94 ms po optymalizacji. Oba końcowe przebiegi spełniają cel 300 ms. Startup, scroll/GPU, pamięć i CH066–CH067 pozostają otwarte. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
 
 
 ### CH060 Odebrać dostępność i układy adaptacyjne
@@ -709,6 +723,8 @@ Odbiór: każda akcja osiągalna, brak informacji tylko kolorem i brak uciętej 
 
 **Odbiór rozszerzony:** Każda akcja gestowa ma dostępny odpowiednik w menu; przy fontScale 2.0 wszystkie funkcje pozostają osiągalne.
 
+**Stan 14.11.2026:** Ręczny odbiór TalkBack zamknięty decyzją właściciela po potwierdzeniu odsłuchu i wysłania. Wykonano 20 zrzutów referencyjnych i 90 adaptacyjnych. Regresja nowych podwidoków CH066–CH070 pozostaje w toku. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
+
 
 ### CH061 Zweryfikować migracje backup i odzyskanie
 
@@ -718,6 +734,9 @@ Wykonanie: polityka backupu prywatnej bazy/indeksu/kluczy, test aktualizacji i p
 
 Odbiór: historia providera nienaruszona, brak drugiej wysyłki po przywróceniu. Weryfikacja: aktualizacja instalacji zawierającej szkice, harmonogram i kosz, czysta instalacja i restore testowy.
 
+**Stan 13.11.2026:** Migracje Room, jawne wykluczenia backupu oraz testy utraty klucza i wiązania HD zaliczone. Odtworzenie instalacji z kanału dystrybucji pozostaje otwarte. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
+
+
 ### CH062 Przygotować CI konfigurację i instrukcje utrzymania
 
 **P1 · Android i BE i DevOps · 2–3 osobodni · zależności CH004 CH047 CH054**
@@ -725,6 +744,10 @@ Odbiór: historia providera nienaruszona, brak drugiej wysyłki po przywróceniu
 Wykonanie: lint/build/test, obrazy regresji, migracje bazy BE, staging, secrets i podpisywanie. Instrukcja budowy lokalnej, wdrożenia, wycofania zgodnego z migracjami, rotacji kluczy i alarmów produkcyjnych. Oddzielić środowiska i testowych odbiorców; fixture i sekrety nie trafiają do wydania produkcyjnego.
 
 Odbiór: nowa osoba z zespołu odtwarza build i środowisko testowe z instrukcji. Weryfikacja: pipeline z czystego commitu, kontrola paczek i próbne wycofanie bez utraty danych.
+
+**Stan 13.11.2026:** Rozszerzone workflow i instrukcja utrzymania gotowe. Lokalny build, lint i testy mają raport. Zdalny CI, staging i próbne wycofanie wymagają dostępnego środowiska. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
+
+**Stan 3.12.2026:** CI ma zadanie worker (typy, paczka, kontrakt HTTP przeciw wrangler dev); instrukcja wdrożenia w backend/worker/README.md. [Hosting i dystrybucja](Hosting_i_dystrybucja.md).
 
 ### CH063 Przeprowadzić pełny odbiór produktu
 
@@ -738,6 +761,8 @@ Odbiór: pełna matryca bez martwych przycisków i nieprawdziwych statusów; bui
 
 **Odbiór rozszerzony:** Raport zawiera mapę UX01–UX06→CH065–CH070→testy; nie ma fikcyjnego RCS, iMessage ani niewidocznych martwych akcji.
 
+**Stan 13.11.2026:** Matryca wymagań i dowodów gotowa. Pełny odbiór zależy od fizycznej telefonii, HD/Play, CH055–CH064 i rozszerzeń CH066–CH070. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
+
 
 ### CH064 Przygotować dystrybucję i przekazanie
 
@@ -747,9 +772,14 @@ Wykonanie: ponownie sprawdzić wymagania Google Play/target SDK/uprawnień SMS/B
 
 Odbiór: paczka instaluje się z kanału testowego, podstawowe przepływy działają w buildzie release; właściciel ma instrukcję wypuszczenia i wsparcia. Weryfikacja: smoke test wydania oraz zgodność treści sklepu z realnym zakresem bez RCS/iMessage.
 
+**Stan 13.11.2026:** Minifikowane APK/AAB i weryfikacja statyczna gotowe. Podpis wydawcy, kanał testowy, formularze i dane prywatności oraz smoke z kanału pozostają otwarte. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
+
+**Stan 3.12.2026:** dodano adaptacyjną ikonę aplikacji; rozpoznanie kanałów dystrybucji w Hosting_i_dystrybucja.md. [Hosting i dystrybucja](Hosting_i_dystrybucja.md).
+
 ## 7a Rozszerzenia UX wynikające z Textry i iOS (CH065–CH072)
 
 Poniższe taski uzupełniają CH001–CH064. CH065–CH070 są wymagane w pełnym wydaniu i muszą przejść CH063; CH071–CH072 to opcjonalne rozszerzenie i badanie poza bramką wydania. Szczegółowy kontekst: [porównanie Textra/iOS](../UX_TEXTRA_IOS_WNIOSKI_2026-10-29.md). Nie zastępować nimi wzorców wizualnych S01–S10.
+
 
 ### CH065 Wdrożyć kartę kontaktu i szczegóły rozmowy
 
@@ -759,6 +789,9 @@ Wykonanie: na podstawie CH020 stworzyć osobny podwidok otwierany z nagłówka S
 
 Odbiór: wszystkie akcje działają lub jawnie wyjaśniają niedostępność; po powrocie zachowana pozycja historii i szkic. Weryfikacja: jeden/wiele numerów, alfanumeryczny nadawca, brak dialera/roli, grupa i TalkBack.
 
+**Stan 14.11.2026:** Na A15 zaliczono trzy testy Compose oraz siedem kontroli zwykłego UI, w tym szkic, historię, wyciszenie, scoped search, grupę i alfanumeryczny numer z wyłączonym dialerem. TalkBack, referencja UX, scenariusz wielu numerów kontaktu i galeria CH066 pozostają otwarte. [Raport weryfikacji](CH056_CH065_Wdrozenie_i_weryfikacja.md).
+
+
 ### CH066 Zbudować galerię mediów jednej rozmowy
 
 **P1 · Android UI i dane · 4–6 osobodni · zależności CH020 CH022 CH031 CH038 CH065**
@@ -766,6 +799,8 @@ Odbiór: wszystkie akcje działają lub jawnie wyjaśniają niedostępność; po
 Wykonanie: podwidok Wspólne z zakładkami zdjęcia, filmy, linki, dokumenty i pozostałe; paginacja miniaturek, realny licznik elementów, zachowanie po obrocie, otwarcie pliku, zapisz i Sharesheet bez wycieku URI. Każdy element zachowuje MessageRef i akcję Pokaż w rozmowie. Ująć załączniki MMS i Chatra HD z ich realnym stanem.
 
 Odbiór: 67 i 1000 plików wyświetla się kompletnie bez OOM i bez zgubionych stron. Weryfikacja: usunięty plik, brak URI, załącznik HD oczekujący na pobranie, wyszukiwanie źródłowej wiadomości.
+
+**Stan 3.12.2026:** Galeria z zakładkami, paginacją po 40, licznikiem, obrotem, zapisem i Sharesheet; MessageRef i „Pokaż w rozmowie”. Test 67/1000 plików i GalleryUiTest na A15 zaliczone. [Raport weryfikacji](CH066_CH072_Wdrozenie_i_weryfikacja.md).
 
 ### CH067 Renderować kolaże i stosy załączników w wiadomości
 
@@ -775,6 +810,8 @@ Wykonanie: połączyć zestaw mediów należących do jednej wiadomości w zwię
 
 Odbiór: 1, 2, 3 i co najmniej 4 zdjęcia są prezentowane czytelnie, każde otwiera prawidłowy oryginał lub stan błędu. Weryfikacja: szybkie przewijanie, długie wiadomości, MMS i HD, dostępność i pamięć.
 
+**Stan 3.12.2026:** Kolaż 1/2/3/4+ z licznikiem +N, kolejnością plików, podglądem każdego pliku i etykietami dostępności. [Raport weryfikacji](CH066_CH072_Wdrozenie_i_weryfikacja.md).
+
 ### CH068 Dodać indywidualny wygląd i ustawienia konwersacji
 
 **P1 · UX i Android UI · 3–5 osobodni · zależności CH020 CH040 CH065**
@@ -782,6 +819,8 @@ Odbiór: 1, 2, 3 i co najmniej 4 zdjęcia są prezentowane czytelnie, każde otw
 Wykonanie: per conversationId udostępnić nadpisania globalnego stylu dla tła, koloru akcentu, dymków i powiadomień. Zapewnić podgląd na żywo, wskazanie co pochodzi z motywu globalnego i reset wyłącznie tej rozmowy. Przestrzegać kontrastu, redukcji szkła i ustawień dostępności. W SMS/MMS wygląd jest wyłącznie lokalny; odbiorca nie widzi wspólnego tła.
 
 Odbiór: kilka rozmów ma różne ustawienia, a zmiana globalna nie usuwa wyjątków; reset przywraca dziedziczenie. Weryfikacja: restart, ciemny/jasny, zdjęcie o małym kontraście, TalkBack, brak zmian wzorca S09.
+
+**Stan 3.12.2026:** Wygląd per rozmowa z oznaczeniem dziedziczenia, resetem tylko tej rozmowy, tłem ze zdjęciem i planszą kontrastu. ThreadAppearanceUiTest na A15 zaliczony. [Raport weryfikacji](CH066_CH072_Wdrozenie_i_weryfikacja.md).
 
 ### CH069 Wdrożyć gesty i menu szybkich działań skrzynki
 
@@ -791,6 +830,8 @@ Wykonanie: długie przytrzymanie i opcjonalne gesty przesunięcia na liście roz
 
 Odbiór: gesty nie konfliktują z nawigacją systemową, nie usuwają przypadkowo wątku; opcje menu i gest prowadzą do identycznego stanu. Weryfikacja: przełożenie przypięć, długi swipe, TalkBack, mały ekran i restart.
 
+**Stan 3.12.2026:** Gesty: w prawo przeczytane/nieprzeczytane, w lewo przypnij; menu z wyciszeniem, blokadą i koszem z potwierdzeniem; te same akcje dla TalkBack; pasek Cofnij. InboxActionsTest i InboxQuickActionsTest na A15 zaliczone. [Raport weryfikacji](CH066_CH072_Wdrozenie_i_weryfikacja.md).
+
 ### CH070 Ujednolicić nieprzeczytane i skok do wiadomości
 
 **P1 · Android dane i UI · 2–3 osobodni · zależności CH012 CH022 CH023 CH038 CH020**
@@ -798,6 +839,8 @@ Odbiór: gesty nie konfliktują z nawigacją systemową, nie usuwają przypadkow
 Wykonanie: implementować oznacz jako nieprzeczytane, oznacz wszystkie jako przeczytane i nawigację do pierwszej nieprzeczytanej wiadomości. Zdefiniować spójność ręcznego stanu z providerem, badge i powiadomieniami, w tym realny odczyt tylko po pokazaniu treści. Potwierdzenie masowego oznaczenia przy dużej liczbie rozmów do decyzji UX.
 
 Odbiór: otwarcie starszej części historii nie oznacza z automatu niewidocznych nowych wiadomości; restart, napływ SMS i aktualizacja danych zachowują logiczne stany. Weryfikacja: wiele nieprzeczytanych, duże stronicowanie, głęboki link, powrót do skrzynki.
+
+**Stan 3.12.2026:** Otwarcie na pierwszej nieprzeczytanej z separatorem, oznaczanie tylko widocznych, przycisk powrotu do separatora, potwierdzenie masowego oznaczenia powyżej 3 rozmów. UnreadAnchorTest i test UI na A15 zaliczone. [Raport weryfikacji](CH066_CH072_Wdrozenie_i_weryfikacja.md).
 
 ### CH071 Opcjonalnie dodać eksport i skrót rozmowy na pulpicie
 
@@ -807,6 +850,8 @@ Wykonanie (po osobnej decyzji produktowej): udostępnianie zaznaczonych wiadomo�
 
 Odbiór: eksport nie ujawnia przypadkowo innych wątków, zakres jest czytelny, a skrót nie prowadzi do niewłaściwej osoby. Weryfikacja: przekazanie e-mailem, cofnięte uprawnienia, usunięty wątek, restart i dostępność. Nie blokuje pierwszego pełnego wydania bez zatwierdzenia.
 
+**Stan 3.12.2026:** Eksport rozmowy z wyborem zakresu i numerów przez Sharesheet, kopiowanie i udostępnienie wiadomości, skrót na pulpicie z wyborem etykiety i wyłączaniem po koszu. Eksport sprawdzony ręcznie na A15; skrót wymaga pełnej wersji z rolą SMS. [Raport weryfikacji](CH066_CH072_Wdrozenie_i_weryfikacja.md).
+
 ### CH072 Zbadać TelephonyMessagingKit i alternatywny transport Androida
 
 **P2 · architekt mobilny i badania techniczne · 3–5 osobodni · zależności CH001**
@@ -814,6 +859,8 @@ Odbiór: eksport nie ujawnia przypadkowo innych wątków, zakres jest czytelny, 
 Wykonanie (spike, poza MVP): zweryfikować aktualne wymagania Apple TelephonyMessagingKit dla domyślnej aplikacji SMS/MMS/RCS w UE, entitlement, operatorów PL, historię i ograniczenia względem iMessage. Oddzielnie zbadać AlternativeMessageTransportService Android API 37 jako mechanizm alternatywnego transportu bez zakładania automatycznej interoperacyjności RCS. Przygotować macierz ryzyk, koszty, bramki prototypu i decyzję go/no-go.
 
 Odbiór: raport z oficjalnych API i testów na odpowiednich urządzeniach, bez nieudokumentowanej obietnicy dostępu do iMessage lub RCS Google. Weryfikacja: ścieżka uprawnień, operatorzy, wersje OS, zakres historii i transportów. Nie blokuje pierwszego wydania Androida.
+
+**Stan 3.12.2026:** TelephonyMessagingKit: iOS 26+, entitlement, tylko UE, bez iMessage. AMTS API 37: upgrade wiadomości domyślnej aplikacji SMS bez dostępu do RCS. No-go dla 1.0. [Raport weryfikacji](CH072_TelephonyMessagingKit_i_AMTS.md).
 
 ## 8 Planowanie nakładu i ryzyk
 

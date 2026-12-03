@@ -118,6 +118,25 @@ class HdQueueTest {
     }
 
     @Test
+    fun restoredQueueRequiresActivationWhenServerBindingWasLost() = runBlocking {
+        withQueue { context, store, remote, file ->
+            val queue = activated(context, store, remote)
+            queue.enqueue("+48222111222", listOf(file), false)
+            val id = queue.transfers.value.single().id
+            val reopened = HdQueue(context, store, remote)
+            reopened.recover()
+            remote.failure = OnlineError(401, "binding_required", 0)
+            assertTrue(reopened.run(id, 0))
+            assertEquals(HdStatus.NeedsActivation, reopened.transfers.value.single().status)
+            assertTrue(remote.requests.isEmpty())
+            assertNotNull(store.get(file.id))
+            assertTrue(file.id in reopened.protectedIds())
+            assertTrue(reopened.run(id, 0))
+            assertEquals(HdStatus.NeedsActivation, reopened.transfers.value.single().status)
+        }
+    }
+
+    @Test
     fun linkSurvivesLostCreationResponseAndQueueRestartWithoutSendingSms() = runBlocking {
         withQueue { context, store, remote, file ->
             val origin = "https://hd.example.test"

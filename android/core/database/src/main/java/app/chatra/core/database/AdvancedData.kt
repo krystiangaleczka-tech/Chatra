@@ -50,6 +50,10 @@ interface SearchDao {
     @Query("DELETE FROM SearchFts") suspend fun clearFts()
     @Query("DELETE FROM SearchDocument") suspend fun clear()
     @Query("SELECT COUNT(*) FROM SearchDocument") suspend fun count(): Int
+    @Query("SELECT * FROM SearchDocument WHERE conversationId=:conversation AND (:before IS NULL OR rowid<:before) AND NOT EXISTS (SELECT 1 FROM TrashRef t WHERE t.kind=SearchDocument.kind AND t.providerId=SearchDocument.providerId AND t.timestamp=SearchDocument.timestamp) AND EXISTS (SELECT 1 FROM ProviderMessageRef p WHERE p.kind=SearchDocument.kind AND p.providerId=SearchDocument.providerId AND p.conversationId=SearchDocument.conversationId AND p.timestamp=SearchDocument.timestamp) AND (body LIKE '%.%' OR lower(body) LIKE '%http:%' OR lower(body) LIKE '%https:%') ORDER BY rowid DESC LIMIT :limit")
+    suspend fun linkDocuments(conversation: String, before: Long?, limit: Int): List<SearchDocument>
+    @Query("SELECT * FROM SearchDocument WHERE rowid=:id AND NOT EXISTS (SELECT 1 FROM TrashRef t WHERE t.kind=SearchDocument.kind AND t.providerId=SearchDocument.providerId AND t.timestamp=SearchDocument.timestamp) AND EXISTS (SELECT 1 FROM ProviderMessageRef p WHERE p.kind=SearchDocument.kind AND p.providerId=SearchDocument.providerId AND p.conversationId=SearchDocument.conversationId AND p.timestamp=SearchDocument.timestamp)")
+    suspend fun linkDocument(id: Long): SearchDocument?
     @RawQuery(observedEntities = [SearchDocument::class, SearchFts::class]) fun observe(query: SupportSQLiteQuery): Flow<List<SearchDocument>>
     @RawQuery suspend fun query(query: SupportSQLiteQuery): List<SearchDocument>
 }

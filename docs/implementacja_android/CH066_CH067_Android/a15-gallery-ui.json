@@ -1,0 +1,10 @@
+{
+  "startedAtUtc": "2026-11-14T23:02:21.978194+00:00",
+  "package": "app.chatra.demo",
+  "artifacts": {
+    "app-demo-debug.apk": "3a4921b09615a9636ddf6e313a41e8436644b164f5fc4c74525e4beecb710e58",
+    "app-demo-debug-androidTest.apk": "b97724b33d0ce69da2b71c1e1de2dc8ca8492c22df58c5dab48e57d85d621898"
+  },
+  "passed": true,
+  "finishedAtUtc": "2026-11-14T23:03:20.786031+00:00"
+}

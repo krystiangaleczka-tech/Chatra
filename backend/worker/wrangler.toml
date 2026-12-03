@@ -1,0 +1,44 @@
+# Chatra HD na Cloudflare Workers (plan Free): Worker + jeden Durable Object z SQLite.
+# Sekrety (wrangler secret put …): CHATRA_SECRET_HEX, CHATRA_TWILIO_SERVICE, CHATRA_TWILIO_KEY,
+# CHATRA_TWILIO_SECRET, opcjonalnie CHATRA_PLAY_SERVICE_ACCOUNT, CHATRA_FCM_SERVICE_ACCOUNT.
+name = "chatra-hd"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "HD"
+class_name = "HdStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["HdStore"]
+
+[triggers]
+# Sprzątanie TTL co 5 min, jak w pilocie FastAPI. Dostęp jest blokowany na granicy TTL niezależnie od crona.
+crons = ["*/5 * * * *"]
+
+[vars]
+# Dane HD w jurysdykcji UE. Pusta wartość = bez ograniczenia (tylko gdy plan nie obsługuje jurysdykcji).
+CHATRA_JURISDICTION = "eu"
+CHATRA_PLAY_PRODUCT = ""
+CHATRA_FIREBASE_PROJECT = ""
+
+[env.staging]
+name = "chatra-hd-staging"
+workers_dev = true
+triggers = { crons = ["*/5 * * * *"] }
+durable_objects.bindings = [{ name = "HD", class_name = "HdStore" }]
+vars = { CHATRA_JURISDICTION = "eu", CHATRA_PLAY_PRODUCT = "", CHATRA_FIREBASE_PROJECT = "" }
+
+# Tylko lokalnie: `npm run dev`. Tryb testowy przyjmuje zegar z nagłówka X-Test-Clock, kod OTP 123456
+# i ścieżki /__test/*; Worker odrzuca go poza localhost.
+[env.test]
+name = "chatra-hd-test"
+triggers = { crons = [] }
+durable_objects.bindings = [{ name = "HD", class_name = "HdStore" }]
+vars = { CHATRA_JURISDICTION = "", CHATRA_PLAY_PRODUCT = "chatra_pro", CHATRA_FIREBASE_PROJECT = "", CHATRA_TEST_MODE = "1", CHATRA_SECRET_HEX = "7465737420736563726574206279746573207468617420206e65766572206f6e6c696e65" }

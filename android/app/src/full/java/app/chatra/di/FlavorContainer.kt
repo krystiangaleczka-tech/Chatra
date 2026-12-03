@@ -81,7 +81,8 @@ fun createContainer(app: Application, referenceFrame: Boolean, roleScenario: Str
         queue.awaitReady()
         val protected = db.dao().drafts().first().flatMap { DraftCodec.decode(it).attachmentIds } + db.dao().operations().first().flatMap { row -> row.snapshot?.let { DraftCodec.decode(it).attachmentIds }.orEmpty() }
         val hdFiles = db.hd().all().flatMap { HdMailbox.ids(it.localFiles) }.toSet()
-        mediaStore.collectUnused(protected.toSet() + hdFiles + onlineHd?.protectedIds().orEmpty(), System.currentTimeMillis() - 86_400_000)
+        val wallpapers = prefs.threads.value.value.values.mapNotNull { it.backgroundPhoto }.toSet()
+        mediaStore.collectUnused(protected.toSet() + hdFiles + wallpapers + onlineHd?.protectedIds().orEmpty(), System.currentTimeMillis() - 86_400_000)
         combine(platform.changes, sims.cards()) { _, _ -> Unit }.collect { incoming.recover(); queue.recover(false); schedules.reconcile(); runCatching { organization.expire() } }
     }
     return object : FullTelephonyContainer {

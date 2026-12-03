@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -238,7 +239,7 @@ private fun Shortcuts(shortcuts: List<ScheduleShortcut>, current: LocalDateTime,
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
-    val base = Modifier.height(36.dp).clip(shape)
+    val base = Modifier.heightIn(min = 36.dp).clip(shape)
     val surface = if (selected) base.background(ChatraColors.Accent)
     else base.background(ChatraColors.white(0.6f)).border(1.dp, ChatraColors.white(0.95f), shape)
     Box(
@@ -274,10 +275,17 @@ private fun Fields(
 @Composable
 private fun FieldRow(label: String, divider: Boolean, value: @Composable () -> Unit) {
     Column {
-        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(label, Modifier.padding(end = 12.dp), style = chatraText(16f))
-            Spacer(Modifier.weight(1f))
-            value()
+        if (LocalDensity.current.fontScale > 1.3f) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BasicText(label, style = chatraText(16f))
+                value()
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(label, Modifier.padding(end = 12.dp), style = chatraText(16f))
+                Spacer(Modifier.weight(1f))
+                value()
+            }
         }
         // border-bottom 1 w content-box: wiersz 50 + linia 1.
         if (divider) Box(Modifier.fillMaxWidth().height(cssBorder()).background(ChatraColors.Ink07))
@@ -288,31 +296,33 @@ private fun FieldRow(label: String, divider: Boolean, value: @Composable () -> U
 private fun ValueButton(text: String, description: String, onClick: () -> Unit, tabular: Boolean = false) {
     val style = chatraText(16f, 600, color = ValueColor).let { if (tabular) it.copy(fontFeatureSettings = "tnum") else it }
     Box(
-        Modifier.height(34.dp).clip(RoundedCornerShape(10.dp)).background(ValueBackground)
+        Modifier.heightIn(min = 34.dp).clip(RoundedCornerShape(10.dp)).background(ValueBackground)
             .semantics { role = Role.Button; contentDescription = description }.pressable(onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) { BasicText(text, style = style) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SimSegment(sims: List<Pair<SubscriptionId, String>>, selected: SubscriptionId?, onSim: (SubscriptionId) -> Unit) {
-    Row(
+    FlowRow(
         Modifier.clip(RoundedCornerShape(12.dp)).background(ChatraColors.Ink06).padding(3.dp)
             .semantics { contentDescription = "Karta SIM" },
         horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         sims.forEach { (id, label) ->
             val on = id == selected
             val shape = RoundedCornerShape(9.dp)
             Box(
-                Modifier.height(30.dp)
+                Modifier.heightIn(min = 30.dp)
                     .then(if (on) Modifier.cssShadow(shape, SegmentShadow).clip(shape).background(app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.surface) else Modifier.clip(shape))
                     .semantics { role = Role.Button; this.selected = on }.pressable({ onSim(id) })
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                BasicText(label, style = if (on) chatraText(13f, 600) else chatraText(13f, 500, color = ChatraColors.TextTertiary), maxLines = 1)
+                BasicText(label, style = if (on) chatraText(13f, 600) else chatraText(13f, 500, color = ChatraColors.TextTertiary))
             }
         }
     }

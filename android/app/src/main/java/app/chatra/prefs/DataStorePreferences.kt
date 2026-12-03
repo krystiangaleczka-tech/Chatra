@@ -113,12 +113,20 @@ class DataStorePreferences(context: Context, scope: CoroutineScope, name: String
             field(1)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() },
             field(2)?.let { runCatching { Density.valueOf(it) }.getOrNull() },
             field(3)?.toIntOrNull()?.coerceIn(1, 7), field(4) == "true", field(5) == "true",
+            field(6)?.let { runCatching { app.chatra.core.model.ConversationBackground.valueOf(it) }.getOrNull() },
+            field(7)?.let { runCatching { java.util.UUID.fromString(it) }.getOrNull() }?.let { app.chatra.core.model.AttachmentId(it.toString()) },
+            field(8)?.let { runCatching { app.chatra.core.model.ConversationAccent.valueOf(it) }.getOrNull() },
+            field(9)?.let { runCatching { app.chatra.core.model.BubbleStyle.valueOf(it) }.getOrNull() },
         )
     }.toMap()
     private fun writeThreads(p: androidx.datastore.preferences.core.MutablePreferences, values: Map<String, AppearanceOverride>) {
         p.asMap().keys.filter { it.name.startsWith("thread_appearance_") }.forEach { p.remove(it) }
         values.forEach { (id, v) ->
-            p[stringPreferencesKey("thread_appearance_$id")] = listOf(v.composition?.name.orEmpty(), v.mode?.name.orEmpty(), v.density?.name.orEmpty(), v.textStep?.toString().orEmpty(), v.reduceTransparency.toString(), v.increaseContrast.toString()).joinToString("|")
+            p[stringPreferencesKey("thread_appearance_$id")] = listOf(
+                v.composition?.name.orEmpty(), v.mode?.name.orEmpty(), v.density?.name.orEmpty(), v.textStep?.toString().orEmpty(),
+                v.reduceTransparency.toString(), v.increaseContrast.toString(), v.background?.name.orEmpty(),
+                v.backgroundPhoto?.value.orEmpty(), v.accent?.name.orEmpty(), v.bubbles?.name.orEmpty(),
+            ).joinToString("|")
         }
     }
 

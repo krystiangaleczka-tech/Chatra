@@ -1,0 +1,101 @@
+package app.chatra.ui
+
+import android.app.KeyguardManager
+import android.content.Intent
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import app.chatra.ChatraApplication
+import app.chatra.MainActivity
+import app.chatra.core.model.AttachmentId
+import app.chatra.core.model.AttachmentSummary
+import app.chatra.ui.conversation.AttachmentCollage
+import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeFalse
+import org.junit.Rule
+import org.junit.Test
+
+class GalleryUiTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    @Test fun galleryPreviewRotationAndSourceUseTheNormalConversationEntry() {
+        withActivity { scenario ->
+            compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()
+            compose.onNodeWithText("Wspólne media").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Zdjęcia · 4").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText("Zdjęcie 1").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("1 / 4").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText("Następny plik").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("2 / 4").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText("Zdjęcie 2").assertExists()
+            scenario.recreate()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("2 / 4").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText("Zdjęcie 2").assertExists()
+            compose.onNodeWithText("Pokaż w rozmowie").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Wiadomość SMS do Ola Nowak").assertExists()
+            compose.onNodeWithText("4 zdjęcia · oryginał").assertExists()
+        }
+    }
+
+    @Test fun collageOneTwoThreeFourAndSixFilesOpenTheirOwnIds() {
+        withActivity { scenario ->
+            val attachments = mutableStateOf(emptyList<AttachmentSummary>())
+            var selected: AttachmentId? = null
+            scenario.onActivity { activity ->
+                val container = (activity.application as ChatraApplication).container(false)
+                activity.setContent {
+                    CompositionLocalProvider(LocalContainer provides container) {
+                        Column { AttachmentCollage(attachments.value, { selected = it }) }
+                    }
+                }
+            }
+            for (count in listOf(1, 2, 3, 4, 6)) {
+                compose.runOnIdle {
+                    attachments.value = List(count) { i -> AttachmentSummary(AttachmentId("collage-$count-$i"), "image/jpeg", "Zdjęcie ${i + 1}") }
+                }
+                for (index in 0 until minOf(count, 4)) {
+                    val tile = compose.onNodeWithContentDescription("załącznik ${index + 1} z $count", substring = true)
+                    tile.assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
+                    compose.runOnIdle { assertEquals(attachments.value[index].id, selected) }
+                }
+                if (count == 6) compose.onNodeWithText("+2").assertExists()
+            }
+        }
+    }
+
+    @Test fun missingSourceKeepsLatestMessagesUnreadUntilExplicitNavigation() {
+        withActivity { scenario ->
+            val shown = java.util.concurrent.atomic.AtomicInteger()
+            scenario.onActivity { activity ->
+                val original = (activity.application as ChatraApplication).container(false)
+                val repository = object : app.chatra.core.model.ConversationRepository by original.conversations {
+                    override suspend fun markShown(id: app.chatra.core.model.ConversationId, refs: Set<app.chatra.core.model.MessageRef>) {
+                        shown.incrementAndGet()
+                    }
+                }
+                val container = object : app.chatra.di.AppContainer by original { override val conversations = repository }
+                val missing = app.chatra.core.model.MessageRef.Provider(app.chatra.core.model.ProviderRef(app.chatra.core.model.ProviderTransport.SMS, 999999))
+                val navigator = app.chatra.navigation.Navigator(initialStack = listOf(app.chatra.navigation.Route.Inbox,
+                    app.chatra.navigation.Route.Conversation(app.chatra.core.testing.Fixture.Ids.Mama, missing)))
+                activity.setContent { ProvideChrome(false) { ChatraApp(container, navigator, {}) } }
+            }
+            compose.onNodeWithText("Wiadomość źródłowa jest niedostępna. Mogła zostać usunięta.").assertExists()
+            compose.runOnIdle { assertEquals(0, shown.get()) }
+            compose.onNodeWithText("Pokaż najnowsze").performClick()
+            compose.waitUntil(5_000) { shown.get() > 0 }
+        }
+    }
+
+    private fun withActivity(action: (ActivityScenario<MainActivity>) -> Unit) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeFalse("Unlock A15 to run the gallery UI regression", context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
+        val intent = Intent(context, MainActivity::class.java).putExtra("screen", "S03").putExtra("frame", false)
+        ActivityScenario.launch<MainActivity>(intent).use(action)
+    }
+}

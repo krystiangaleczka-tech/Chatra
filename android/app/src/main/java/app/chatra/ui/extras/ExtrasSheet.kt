@@ -12,6 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -82,6 +85,7 @@ private val FixturePhotos = listOf(
 private enum class Mode { Photo, Templates }
 
 /** S04 Dodatki i Chatra HD (CH013). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExtrasSheet(model: ConversationViewModel, onClose: () -> Unit, onSchedule: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -102,59 +106,66 @@ fun ExtrasSheet(model: ConversationViewModel, onClose: () -> Unit, onSchedule: (
     val n = picked.size
 
     SheetSurface(196.dp, "Dodaj do wiadomości") {
-        // Uchwyt 38 × 5 ze wzorca: treść S04 przepełnia arkusz, więc Chrome skurczył go do 0 (flex-shrink),
-        // a odstęp 14 został — golden ma tytuł 22 pod górną krawędzią treści.
-        Spacer(Modifier.height(0.dp))
-        SheetTitle("Dodaj do wiadomości", onClose)
-        // Wiersz siatki ma 75,71: „Zaplanuj” to <a> z content-box (74 + obramowanie, skurczone przez Chrome).
-        Row(Modifier.height(75.71.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionTile(ChatraIcons.Photo, "Zdjęcie", mode == Mode.Photo) { if (mode == Mode.Photo) pick() else mode = Mode.Photo }
-            ActionTile(ChatraIcons.Camera, "Aparat", false) { pick() }
-            ActionTile(ChatraIcons.Clock, "Zaplanuj", false, onSchedule)
-            ActionTile(ChatraIcons.Lines, "Szablony", mode == Mode.Templates) { mode = Mode.Templates }
-        }
-        if (mode == Mode.Templates) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TemplatePicker { model.insertText(it); onClose() }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Uchwyt 38 × 5 ze wzorca: treść S04 przepełnia arkusz, więc Chrome skurczył go do 0 (flex-shrink),
+            // a odstęp 14 został — golden ma tytuł 22 pod górną krawędzią treści.
+            Spacer(Modifier.height(0.dp))
+            SheetTitle("Dodaj do wiadomości", onClose)
+            // Wiersz siatki ma 75,71: „Zaplanuj” to <a> z content-box (74 + obramowanie, skurczone przez Chrome).
+            FlowRow(
+                Modifier.fillMaxWidth().heightIn(min = 75.71.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.15f) 2 else 4,
+            ) {
+                ActionTile(ChatraIcons.Photo, "Zdjęcie", mode == Mode.Photo) { if (mode == Mode.Photo) pick() else mode = Mode.Photo }
+                ActionTile(ChatraIcons.Camera, "Aparat", false) { pick() }
+                ActionTile(ChatraIcons.Clock, "Zaplanuj", false, onSchedule)
+                ActionTile(ChatraIcons.Lines, "Szablony", mode == Mode.Templates) { mode = Mode.Templates }
             }
-            return@SheetSurface
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(if (n == 0) "Nic nie wybrano" else "Wybrane: $n ${photosWord(n)}", Modifier.weight(1f), style = chatraText(15f, 600))
-                Box(Modifier.heightIn(min = 32.dp).semantics { role = Role.Button }.pressable(pick), contentAlignment = Alignment.Center) {
-                    BasicText(if (n == 0) "Wybierz" else "Zmień", style = chatraText(15f, color = ChatraColors.Link))
+            if (mode == Mode.Templates) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TemplatePicker { model.insertText(it); onClose() }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(if (n == 0) "Nic nie wybrano" else "Wybrane: $n ${photosWord(n)}", Modifier.weight(1f), style = chatraText(15f, 600))
+                        Box(Modifier.heightIn(min = 32.dp).semantics { role = Role.Button }.pressable(pick), contentAlignment = Alignment.Center) {
+                            BasicText(if (n == 0) "Wybierz" else "Zmień", style = chatraText(15f, color = ChatraColors.Link))
+                        }
+                    }
+                    if (n > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        picked.take(4).forEachIndexed { i, p -> Thumb(p, "Zdjęcie ${i + 1}, wybrane", Modifier.weight(1f)) }
+                        repeat(4 - picked.take(4).size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                Column {
+                    BasicText("Jak wysłać?", Modifier.padding(bottom = 8.dp), style = chatraText(15f, 600))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RadioOption(variant == MediaVariant.OriginalHd, { variant = MediaVariant.OriginalHd }) {
+                            OptionText(
+                                "Oryginał", hd = true,
+                                "${formatMegabytes(bytes)} bez kompresji, przez internet. " + if (hdCapable) "$name ma Chatra, więc zdjęcia pojawią się w rozmowie."
+                                else "$name nie ma Chatry — zapytamy, czy wysłać SMS z linkiem.",
+                            )
+                        }
+                        RadioOption(variant == MediaVariant.NoLocationCopy, { variant = MediaVariant.NoLocationCopy }) {
+                            OptionText("Kopia bez lokalizacji", hd = false, "Usuniemy dane GPS. To już nie będzie identyczny plik.")
+                        }
+                        RadioOption(variant == MediaVariant.Mms, { variant = MediaVariant.Mms }) {
+                            OptionText("MMS", hd = false, "Pomniejszona kopia w limicie operatora. Część szczegółów przepadnie.")
+                        }
+                    }
                 }
             }
-            if (n > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                picked.take(4).forEachIndexed { i, p -> Thumb(p, "Zdjęcie ${i + 1}, wybrane", Modifier.weight(1f)) }
-                repeat(4 - picked.take(4).size) { Spacer(Modifier.weight(1f)) }
-            }
         }
-        // Warianty zajmują całe wolne miejsce (odpowiednik flex: 1 pod nimi) i przewijają się, gdy się nie mieszczą.
-        // Golden ściska CTA do 20,6 dp i wypycha go poza arkusz — tu CTA zostaje 54 dp i przypięte (odstępstwo, cel dotyku).
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            BasicText("Jak wysłać?", Modifier.padding(bottom = 8.dp), style = chatraText(15f, 600))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RadioOption(variant == MediaVariant.OriginalHd, { variant = MediaVariant.OriginalHd }) {
-                    OptionText(
-                        "Oryginał", hd = true,
-                        "${formatMegabytes(bytes)} bez kompresji, przez internet. " + if (hdCapable) "$name ma Chatra, więc zdjęcia pojawią się w rozmowie."
-                        else "$name nie ma Chatry — zapytamy, czy wysłać SMS z linkiem.",
-                    )
-                }
-                RadioOption(variant == MediaVariant.NoLocationCopy, { variant = MediaVariant.NoLocationCopy }) {
-                    OptionText("Kopia bez lokalizacji", hd = false, "Usuniemy dane GPS. To już nie będzie identyczny plik.")
-                }
-                RadioOption(variant == MediaVariant.Mms, { variant = MediaVariant.Mms }) {
-                    OptionText("MMS", hd = false, "Pomniejszona kopia w limicie operatora. Część szczegółów przepadnie.")
-                }
-            }
+        if (mode == Mode.Photo) {
+            PrimaryButton(ctaText(variant, n), {
+                model.sendMedia(picked.map { it.id }, bytes, variant)
+                onClose()
+            }, enabled = n > 0)
         }
-        PrimaryButton(ctaText(variant, n), {
-            model.sendMedia(picked.map { it.id }, bytes, variant)
-            onClose()
-        }, enabled = n > 0)
     }
 }
 
@@ -183,11 +194,11 @@ private fun OptionText(title: String, hd: Boolean, description: String) {
 private fun RowScope.ActionTile(icon: ChatraIcon, label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Column(
-        Modifier.weight(1f).height(74.dp).clip(shape)
+        Modifier.weight(1f).heightIn(min = 74.dp).clip(shape)
             .background(if (selected) app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.surface else ChatraColors.white(0.6f))
             .border(if (selected) 1.5.dp else 1.dp, if (selected) ChatraColors.Accent else ChatraColors.white(0.95f), shape)
             .semantics(mergeDescendants = true) { role = Role.Button }
-            .pressable(onClick),
+            .pressable(onClick).padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
     ) {

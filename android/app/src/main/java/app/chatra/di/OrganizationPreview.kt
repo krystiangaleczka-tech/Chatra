@@ -24,6 +24,10 @@ interface OrganizationPreview {
 class MemoryOrganizationPreview(override val editable: Boolean = false, blocked: List<BlockedPreview> = emptyList(), trash: List<TrashPreview> = emptyList()) : OrganizationPreview {
     override val blocked = MutableStateFlow(blocked)
     override val trash = MutableStateFlow(trash)
+    override suspend fun block(address: app.chatra.core.model.Address) {
+        val key = app.chatra.core.model.recipientKey(address.raw)
+        if (editable) blocked.update { list -> if (list.any { it.id == key }) list else list + BlockedPreview(key, address.raw) }
+    }
     override suspend fun unblock(id: String) { if (editable) blocked.update { list -> list.filterNot { it.id == id } } }
     override suspend fun restore(id: ConversationId) { if (editable) trash.update { list -> list.filterNot { it.id == id } } }
     override suspend fun addToTrash(id: ConversationId, title: String) {

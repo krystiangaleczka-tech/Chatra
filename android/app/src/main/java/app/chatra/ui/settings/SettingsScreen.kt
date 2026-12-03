@@ -38,7 +38,7 @@ fun SettingsScreen(onAction: (SettingsEntry) -> Unit, dock: MainDock, onHelp: ()
     val chrome = LocalChrome.current
     val card = GlassStyles.Card.copy(from = ChatraColors.white(.82f), to = ChatraColors.white(.58f), border = ChatraColors.white(.9f))
     ChatraScreen(Backgrounds.Settings, floating = { dock.Render(Modifier.align(Alignment.BottomStart)) }) {
-        LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + 80.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + app.chatra.core.designsystem.component.dockHeight() + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BasicText("Ustawienia", Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = ChatraType.ListTitle) }
             item {
                 GlassSurface(card.copy(to = ChatraColors.white(.56f)), RoundedCornerShape(24.dp), Modifier.fillMaxWidth(), shadows = listOf(Shadows.Card)) {
@@ -60,7 +60,7 @@ fun SettingsScreen(onAction: (SettingsEntry) -> Unit, dock: MainDock, onHelp: ()
                     SettingsRow("Licznik części SMS", "Wersję bez polskich znaków tylko na życzenie", ChatraIcons.Lines, Color(0xFF5B6275), trailing = {
                         ChatraSwitch(sending.smsCounterEnabled, { value -> scope.launch { c.sending.update { it.copy(smsCounterEnabled = value) } } }, "Licznik części SMS")
                     })
-                    SettingsRow("Chatra HD", when (sending.hdDefault) {
+                    SettingsRow("Chatra HD", if (c.referenceFrame) "Domyślnie oryginał; bez Chatra: pytaj o link" else when (sending.hdDefault) {
                         MediaVariant.OriginalHd -> when {
                             hd?.installation != null -> "Domyślnie oryginał · aktywacja HD zapisana"
                             c.hd != null -> "Domyślnie oryginał · wymaga aktywacji HD"
@@ -75,7 +75,7 @@ fun SettingsScreen(onAction: (SettingsEntry) -> Unit, dock: MainDock, onHelp: ()
             item {
                 SettingsCard(card, "Wygląd i porządek") {
                     SettingsRow("Wygląd", appearanceSummary(appearance.withProAccess(pro?.entitled == true)), ChatraIcons.Appearance, Color(0xFF6A4FD8), first = true, onClick = { onAction(SettingsEntry.Appearance) })
-                    SettingsRow("Nieznani nadawcy", "Zostają w skrzynce z oznaczeniem · to nie spam", ChatraIcons.Person, Color(0xFF5B6275), onClick = { onAction(SettingsEntry.Unknown) })
+                    SettingsRow("Nieznani nadawcy", "Zostają w skrzynce z oznaczeniem · to nie spam", ChatraIcons.Question, Color(0xFF5B6275), onClick = { onAction(SettingsEntry.Unknown) })
                     SettingsRow("Zablokowani", polishCount(housekeeping.blockedCount, "numer", "numery", "numerów") + " · możesz przywrócić", ChatraIcons.Blocked, ChatraColors.Error, onClick = { onAction(SettingsEntry.Blocked) })
                     SettingsRow("Kosz", polishCount(housekeeping.trashCount, "rozmowa", "rozmowy", "rozmów") + " · odzyskasz przez ${housekeeping.trashDays} dni", ChatraIcons.Trash, Color(0xFF5B6275), last = true, onClick = { onAction(SettingsEntry.Trash) })
                 }

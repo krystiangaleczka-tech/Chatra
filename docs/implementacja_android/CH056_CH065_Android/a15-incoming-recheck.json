@@ -1,0 +1,34 @@
+{
+  "checkedAtUtc": "2026-11-14T00:27:36.578179+00:00",
+  "userConfirmedPayloadAndRecipient": true,
+  "model": "SM-A156B",
+  "simState": "LOADED,ABSENT",
+  "operator": "26003,",
+  "airplaneMode": "0",
+  "smsRoleHolders": [
+    "com.textra"
+  ],
+  "exactProviderMetadata": "Row: 0 _id=1406, date=1794615990747, type=1, creator=com.textra",
+  "chatraTestCandidates": [
+    {
+      "metadata": "_id=1406, date=1794615990747, type=1, creator=com.textra",
+      "payloadSha256": "f0c45a81c9d4823a227f958c68cbdcaf146ef7f39d8def01d493d6b9dc7ab5ff",
+      "exactMatch": true,
+      "normalizedMatch": true
+    }
+  ],
+  "registrationStates": [
+    "0(IN_SERVICE)",
+    "0(IN_SERVICE)",
+    "1(OUT_OF_SERVICE)",
+    "1(OUT_OF_SERVICE)",
+    "1(OUT_OF_SERVICE)",
+    "1(OUT_OF_SERVICE)",
+    "1(OUT_OF_SERVICE)",
+    "1(OUT_OF_SERVICE)",
+    "1(OUT_OF_SERVICE)",
+    "1(OUT_OF_SERVICE)",
+    "1(OUT_OF_SERVICE)",
+    "1(OUT_OF_SERVICE)"
+  ]
+}

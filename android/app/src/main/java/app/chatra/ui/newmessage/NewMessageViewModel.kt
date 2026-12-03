@@ -36,6 +36,8 @@ class NewMessageViewModel(private val saved: SavedStateHandle, private val c: Ap
     private val names = saved.getStateFlow("names", arrayListOf<String>())
     private val input = saved.getStateFlow("input", "")
     private val text = saved.getStateFlow("text", "")
+    val currentText: String get() = text.value
+    val currentRecipientInput: String get() = input.value
     private val mode = saved.getStateFlow("mode", RecipientMode.SeparateSms.name)
     private val chosen = saved.getStateFlow<Int?>("sim", null)
     private val busy = MutableStateFlow(c.drafts.durable)

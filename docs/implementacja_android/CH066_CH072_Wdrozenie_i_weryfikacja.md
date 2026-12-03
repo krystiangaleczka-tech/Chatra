@@ -1,0 +1,77 @@
+# CH066–CH072 Wdrożenie i weryfikacja
+
+Stan z 3.12.2026 na gałęzi `codex/ch056-ch065`. Partia zamyka implementację rozszerzeń UX (CH066–CH071), badanie CH072, ikonę aplikacji i port backendu HD na Cloudflare Workers. Odbiory zależne od operatorów, kont usług i decyzji wydawcy opisuje sekcja „Co zostaje poza kodem”.
+
+## CH066 Galeria mediów rozmowy
+
+Podwidok „Wspólne media” ze szczegółów rozmowy ma zakładki zdjęcia, filmy, linki, dokumenty i pozostałe. Strony mają po 40 elementów, a licznik pokazuje rzeczywistą liczbę. Stan zakładki i liczba wczytanych elementów przetrwają obrót. Podgląd pozwala zapisać plik (SAF) albo udostępnić go przez Sharesheet z wąskim grantem FileProvider. Każdy element zachowuje `MessageRef` i akcję „Pokaż w rozmowie”. Załącznik HD oczekujący na pobranie i plik bez URI mają jawny stan. `GalleryViewModelTest` sprawdza 67 i 1000 plików bez zgubionych stron. `GalleryUiTest` na A15 sprawdza brak źródła, otwarcie i skok do wiadomości.
+
+## CH067 Kolaże załączników
+
+`AttachmentCollage` układa media jednej wiadomości w 1, 2, 3 albo co najmniej 4 kafelki z licznikiem „+N”, w kolejności plików. Każdy kafelek otwiera podgląd swojego pliku i ma etykietę dostępności „załącznik N z M”. Kolaż nie łączy osobnych wiadomości.
+
+## CH068 Wygląd pojedynczej rozmowy
+
+`ThreadAppearanceScreen` nadpisuje kompozycję, tryb, tło (także zdjęcie z planszą kontrastu), akcent, dymki i powiadomienia dla jednego `conversationId`. Każda pozycja pokazuje „z ustawień globalnych”, gdy dziedziczy. „Przywróć wygląd globalny tej rozmowy” usuwa tylko ten wyjątek. Tryb wysokiego kontrastu wyłącza zdjęcie tła. `ThreadAppearanceUiTest` i `AppearanceInheritanceTest` sprawdzają dziedziczenie i reset.
+
+## CH069 Gesty i menu skrzynki
+
+Jedna akcja na kierunek, obie odwracalne:
+
+| Gest | Działanie |
+| --- | --- |
+| Przesunięcie w prawo (LTR) | Przeczytane / nieprzeczytane |
+| Przesunięcie w lewo (LTR) | Przypnij / odepnij |
+
+Próg wynosi 88 dp, z wibracją przy przekroczeniu i maksymalnym przesunięciem 148 dp. Gest nie wyłącza systemowej nawigacji przy krawędziach. W RTL kierunki się odwracają. Długie przytrzymanie otwiera menu: przeczytane, przypnij, wycisz (godzina, 8 godzin, do odwołania), zablokuj lokalnie, kosz i szczegóły. Kosz i blokada nie mają gestu i zawsze wymagają potwierdzenia. Każda pozycja menu jest akcją TalkBack (`customActions`) o tej samej etykiecie. Gest, menu i czytnik wywołują `InboxActionPerformer`, więc dają identyczny stan. Pasek „Cofnij” znika po 8 s albo po czasie z ustawień dostępności. Kosz go nie pokazuje, bo przywracanie jest w Ustawieniach. Wyciszona rozmowa ma etykietę „Wyciszona”.
+
+## CH070 Nieprzeczytane i skok do wiadomości
+
+- Otwarcie rozmowy z licznikiem nieprzeczytanych ustawia listę na najstarszej nieprzeczytanej wiadomości przychodzącej, z separatorem „N nieprzeczytane”. W razie potrzeby dociąga starsze strony, najwyżej 20.
+- Oznaczanie jako przeczytane czeka na to ustawienie i obejmuje tylko wiadomości faktycznie widoczne w co najmniej połowie. Nowsze, niewidoczne wiadomości zostają nieprzeczytane.
+- Gdy separator jest nad ekranem, przycisk „Pierwsza nieprzeczytana ↑” wraca do niego.
+- „Oznacz wszystkie jako przeczytane” przy więcej niż trzech rozmowach pyta o potwierdzenie z liczbą rozmów.
+- Demo obsługuje „nieprzeczytane” i oznaczanie pokazanych wiadomości tak jak wersja pełna.
+
+## CH071 Eksport i skrót na pulpicie
+
+- **Eksport rozmowy:** „Więcej → Eksportuj rozmowę…”. Użytkownik wybiera zakres (ostatnie 100 wiadomości, 30 dni albo cała rozmowa), a potem numery (domyślnie ukryte, zastąpione nazwą kontaktu albo „Uczestnik N”). Powstaje plik `Chatra-rozmowa.txt` w prywatnym cache, udostępniany przez Sharesheet z grantem tylko do odczytu. Pliki starsze niż doba są usuwane. Eksport zawiera tylko tę rozmowę i nie dołącza bajtów załączników.
+- **Pojedyncza wiadomość:** długie przytrzymanie dymka daje „Kopiuj tekst” (schowek oznaczony jako poufny) i „Udostępnij…”. Obie akcje są dostępne dla TalkBack.
+- **Skrót na pulpicie** (wersja pełna, gdy launcher go obsługuje): użytkownik wybiera etykietę z nazwą rozmowy albo neutralną „Rozmowa Chatra”. Identyfikator skrótu to skrót SHA-256 identyfikatora wątku. Intencja niesie tylko losowy UUID rozmowy. Przeniesienie do kosza wyłącza skrót z komunikatem launchera. Skrót do nieistniejącej rozmowy pokazuje „Ta rozmowa jest niedostępna” i powrót do skrzynki.
+
+## CH072 Badanie platform
+
+Raport: [TelephonyMessagingKit i AlternativeMessageTransportService](CH072_TelephonyMessagingKit_i_AMTS.md). Decyzja: no-go dla 1.0 w obu kierunkach. Spike AMTS warto rozważyć w 1.1, jeżeli HD dostanie wiadomości tekstowe.
+
+## Ikona aplikacji
+
+Wcześniej aplikacja nie miała ikony (domyślny robot Androida). Dodano adaptacyjną ikonę wektorową: biały dymek z kropkami na gradiencie akcentu `#0A6CFF`, wariant monochromatyczny dla ikon tematycznych Androida 13+ i ikonę okrągłą. Ikonę używa też skrót rozmowy.
+
+## Backend HD na Cloudflare Workers
+
+Po decyzji właściciela backend przeniesiono na Workers i Durable Objects z SQLite: [backend/worker](../../backend/worker/README.md), [rozpoznanie hostingu](Hosting_i_dystrybucja.md). Te same scenariusze co testy pilota (14 testów, w tym 4 pliki 38,2 MB) przeszły przeciw `wrangler dev`. Paczka ma 79,5 KiB (20,7 KiB gzip). CI ma nowe zadanie `worker`: typy, paczka i kontrakt HTTP.
+
+## Weryfikacja
+
+| Zakres | Wynik |
+| --- | --- |
+| Testy JVM | app demo 35, app full 21, core:model 59, designsystem 5; 0 błędów |
+| Nowe testy JVM | `InboxActionsTest` 6, `UnreadAnchorTest` 4, `ConversationExportTest` 4 (oba warianty) |
+| Lint demo i full, APK i AAB release (R8) | Zaliczone |
+| Testy UI na A15 (demo, Android 16) | 11/11: `InboxQuickActionsTest` 3, `GalleryUiTest`, `ThreadAppearanceUiTest`, `ConversationDetailsTest` [log](CH066_CH072_Android/a15-ui-instrumentation.log) |
+| Ręcznie na A15 | Gest w lewo przypina, „Cofnij” odpina; gest w prawo zmienia licznik 3→2; menu i wyciszenie z etykietą; separator „2 nieprzeczytane” w rozmowie „Mama”; eksport 8 wiadomości otwiera Sharesheet z `Chatra-rozmowa.txt` (zamknięty bez wysyłki) |
+| Backend FastAPI | 18/18 |
+| Worker (kontrakt HTTP) | 14/14 |
+
+Ustawienie „ekran nie gaśnie przy USB” włączono na czas testów UI i przywrócono do 0. Rola SMS pozostała przy Textrze.
+
+## Co zostaje poza kodem
+
+| Pozycja | Kto lub co | Zadania |
+| --- | --- | --- |
+| Konto Cloudflare, `wrangler login`, sekrety, konto Twilio z limitem kosztów | Właściciel | CH058, CH062 |
+| HD end to end na dwóch telefonach przez HTTPS po wdrożeniu Workera | Po wdrożeniu | CH058 |
+| Klucz podpisu wydania i kanał (GitHub Releases, Firebase App Distribution albo Google Play) | Właściciel | CH064, CH061 |
+| Inni operatorzy, dwa SIM, MMS grupowy, roaming, awarie sieci | Sprzęt i SIM | CH056, CH057 |
+| Akceptacja wizualna i referencje UX nowych widoków | Właściciel | CH055, CH063 |
+| Pomiar 60 Hz release i długie użycie | A15 z wersją release | CH059 |

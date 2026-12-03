@@ -75,7 +75,10 @@ class HdMailboxTest {
         scenario { db, store, remote, mailbox, history, _ ->
             mailbox.sync(); mailbox.enqueue(remote.id, true); assertTrue(mailbox.run(remote.id))
             val gallery = HdGallery(object : MediaGallery {
-                override suspend fun page(conversation: ConversationId, kind: MediaKind, before: Long?, limit: Int) = GalleryPage(emptyList(), 0, null)
+                override suspend fun page(conversation: ConversationId, kind: MediaKind, before: Long?, limit: Int): GalleryPage {
+                    require(limit in 1..100)
+                    return GalleryPage(emptyList(), 0, null)
+                }
                 override suspend fun readable(id: AttachmentId): GalleryItem? = null
             }, db, store) { true }
             val thread = ConversationId("thread")
@@ -94,6 +97,78 @@ class HdMailboxTest {
             mailbox.sync()
             assertTrue(db.hd().all().isEmpty())
             assertEquals(0, gallery.page(thread).total)
+        }
+    }
+
+    @Test fun galleryPaginatesOneThousandProviderFilesAndHdWithoutGapsOrDuplicates() = runBlocking {
+        scenario { db, store, remote, mailbox, _, _ ->
+            mailbox.sync()
+            mailbox.enqueue(remote.id, false)
+            assertTrue(mailbox.run(remote.id))
+            val thread = ConversationId("thread")
+            val providerFiles = List(1000) { index ->
+                GalleryItem(AttachmentId("mms-part:${index + 1}"), MessageRef.Provider(ProviderRef(ProviderTransport.MMS, (index + 1).toLong())),
+                    "image/jpeg", "content://mms/part/${index + 1}", "Zdjęcie", Transport.MMS)
+            }
+            val provider = object : MediaGallery {
+                override suspend fun page(conversation: ConversationId, kind: MediaKind, before: Long?, limit: Int): GalleryPage {
+                    require(limit in 1..100)
+                    val offset = before?.toInt() ?: 0
+                    val items = providerFiles.drop(offset).take(limit)
+                    return GalleryPage(items, providerFiles.size, (offset + items.size).toLong().takeIf { it < providerFiles.size })
+                }
+                override suspend fun readable(id: AttachmentId) = providerFiles.firstOrNull { it.id == id }
+            }
+            val gallery = HdGallery(provider, db, store) { true }
+            val loaded = mutableListOf<GalleryItem>()
+            var cursor: Long? = null
+            do {
+                val page = gallery.page(thread, before = cursor, limit = 40)
+                assertEquals(1002, page.total)
+                assertTrue(page.items.isNotEmpty())
+                loaded += page.items
+                assertTrue(loaded.size <= 1002)
+                cursor = page.nextBefore
+            } while (cursor != null)
+            assertEquals(1002, loaded.size)
+            assertEquals(1002, loaded.map { it.id }.distinct().size)
+            assertEquals(providerFiles.map { it.id }, loaded.filter { it.transport == Transport.MMS }.map { it.id })
+        }
+    }
+
+    @Test fun galleryIncludesPendingFilesAndKeepsTheirPositionAfterDownloadOrFileLoss() = runBlocking {
+        scenario { db, store, remote, mailbox, _, _ ->
+            mailbox.sync()
+            val base = object : MediaGallery {
+                override suspend fun page(conversation: ConversationId, kind: MediaKind, before: Long?, limit: Int) = GalleryPage(emptyList(), 0, null)
+                override suspend fun readable(id: AttachmentId): GalleryItem? = null
+            }
+            var allowed = true
+            val gallery = HdGallery(base, db, store) { allowed }
+            val thread = ConversationId("thread")
+            val pending = gallery.page(thread, MediaKind.Images)
+            assertEquals(2, pending.total)
+            assertTrue(pending.items.all { it.availability == GalleryAvailability.Pending && it.uri.isEmpty() })
+            val first = pending.items.first()
+            assertNull(gallery.readable(first.id))
+            mailbox.enqueue(remote.id, false)
+            assertTrue(mailbox.run(remote.id))
+            val downloaded = gallery.find(thread, first.id)!!
+            assertEquals(GalleryAvailability.Available, downloaded.availability)
+            assertEquals(first.source, downloaded.source)
+            assertTrue(downloaded.uri.startsWith("content://"))
+            assertEquals(downloaded, gallery.readable(first.id))
+            val missingStore = object : AttachmentStore by store {
+                override suspend fun get(id: AttachmentId): StoredMedia? = null
+                override suspend fun preview(id: AttachmentId): StoredMedia? = null
+            }
+            val missing = HdGallery(base, db, missingStore) { true }
+            assertEquals(2, missing.page(thread, MediaKind.Images).total)
+            assertTrue(missing.page(thread, MediaKind.Images).items.all { it.availability == GalleryAvailability.Missing })
+            assertNull(missing.readable(downloaded.id))
+            allowed = false
+            assertTrue(gallery.page(thread).items.isEmpty())
+            assertNull(gallery.find(thread, downloaded.id))
         }
     }
 

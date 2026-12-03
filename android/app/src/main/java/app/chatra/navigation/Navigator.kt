@@ -86,6 +86,10 @@ private fun encodeRoute(route: Route): String {
         Route.Help -> listOf("help")
         Route.DesignCatalog -> listOf("catalog")
         is Route.SettingsDetail -> listOf("detail", route.kind.name)
+        is Route.ConversationDetails -> listOf("conversation-details", route.id.value)
+        is Route.ThreadAppearance -> listOf("thread-appearance", route.id.value)
+        is Route.Gallery -> listOf("gallery", route.id.value)
+        is Route.MediaPreview -> listOf("media-preview", route.id.value, route.attachment.value)
         is Route.Search -> listOf("search", route.initialQuery, route.initialFilter.orEmpty(), route.conversation?.value.orEmpty())
         is Route.Extras -> listOf("extras", route.id.value)
         is Route.Schedule -> listOf("schedule", route.id.value, route.preset.toString())
@@ -112,6 +116,10 @@ private fun decodeRoute(value: String): Route {
         "help" -> Route.Help
         "catalog" -> Route.DesignCatalog
         "detail" -> Route.SettingsDetail(Route.SettingsDetail.Kind.valueOf(p[1]))
+        "conversation-details" -> Route.ConversationDetails(ConversationId(p[1]))
+        "thread-appearance" -> Route.ThreadAppearance(ConversationId(p[1]))
+        "gallery" -> Route.Gallery(ConversationId(p[1]))
+        "media-preview" -> Route.MediaPreview(ConversationId(p[1]), AttachmentId(p[2]))
         "search" -> Route.Search(p[1], p[2].ifEmpty { null }, p.getOrNull(3)?.ifEmpty { null }?.let(::ConversationId))
         "extras" -> Route.Extras(ConversationId(p[1]))
         "schedule" -> Route.Schedule(ConversationId(p[1]), p[2].toBoolean())

@@ -1,0 +1,15 @@
+{
+  "app.chatra.qa": {
+    "sha256": "3cda128f2e095fb13bfe7a3480e48c20ac8c2265b5b129acdcf87cadc076f417",
+    "matchesFinalBuild": true
+  },
+  "app.chatra.qa.test": {
+    "sha256": "24652e9fadf3da5dd35f4d04cb5bc45290d69bde6887a0ba50388439a912b277",
+    "matchesFinalBuild": true
+  },
+  "smsRoleHolders": [
+    "com.textra"
+  ],
+  "model": "SM-A156B",
+  "api": 36
+}
