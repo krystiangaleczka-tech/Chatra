@@ -76,7 +76,7 @@ fun NewMessageScreen(model: NewMessageViewModel, onCancel: () -> Unit, onSent: (
         }
     }) {
         val bottom = if (LocalContainer.current.referenceFrame) chrome.bottom(26.dp) + 120.dp else with(density) { composerHeight.toDp() } + 12.dp
-        Column(Modifier.fillMaxSize().padding(bottom = bottom).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = chrome.top(20.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().padding(bottom = bottom).verticalScroll(rememberScrollState(), flingBehavior = app.chatra.ui.common.rememberChatraFling()).padding(start = 16.dp, end = 16.dp, top = chrome.top(20.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetHandle()
             if (largeFont) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

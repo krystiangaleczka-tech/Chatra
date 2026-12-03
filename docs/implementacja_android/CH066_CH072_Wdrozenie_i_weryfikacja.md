@@ -51,6 +51,16 @@ Wcześniej aplikacja nie miała ikony (domyślny robot Androida). Dodano adaptac
 
 Po decyzji właściciela backend przeniesiono na Workers i Durable Objects z SQLite: [backend/worker](../../backend/worker/README.md), [rozpoznanie hostingu](Hosting_i_dystrybucja.md). Te same scenariusze co testy pilota (14 testów, w tym 4 pliki 38,2 MB) przeszły przeciw `wrangler dev`. Paczka ma 79,5 KiB (20,7 KiB gzip). CI ma nowe zadanie `worker`: typy, paczka i kontrakt HTTP.
 
+## Poprawki wyglądu po uwagach właściciela (3.12.2026)
+
+- **Pasek wpisywania i nagłówek wiszą nad czatem.** Historia przewija się pod szklanym nagłówkiem i paskiem, bez przycięcia do osobnego pasa. Miękkie wygaszenie przy krawędziach (jak „scroll edge” w iOS) utrzymuje czytelność paska stanu. Komunikaty paska (błędy, licznik SMS) mają własne szkło. Do oznaczania jako przeczytane liczy się tylko obszar między nagłówkiem a paskiem. Plansza referencyjna (tryb `frame`) zachowuje przycięcie ze wzorca S03.
+- **Menu wyskakują przy przycisku.** „…” w skrzynce, długie przytrzymanie rozmowy (z podmenu czasu wyciszenia), „Więcej” w szczegółach i długie przytrzymanie wiadomości otwierają mały szklany dymek z animacją z punktu dotknięcia zamiast okna na środku ekranu. Potwierdzenia kosza i blokady pozostają oknami.
+- **Przejścia między ekranami.** Nowy ekran wjeżdża z prawej, poprzedni cofa się o ćwierć szerokości i przygasa. Powrót działa odwrotnie, zmiana karty to przenikanie. Arkusze (nowa wiadomość, dodatki, harmonogram) wysuwają się od dołu, a tło przyciemnia się płynnie. Plansze referencyjne są bez animacji.
+- **Spokojniejsze przewijanie.** Prędkość rzutu palcem ×0,8 we wszystkich listach i przewijanych ekranach.
+- **Testy na Androidzie 17.** Espresso 3.5 z Compose ui-test wywoływało usunięte w API 37 `InputManager.getInstance`. Po wymuszeniu Espresso 3.7.0 na S26 Ultra (Android 17) przeszło 11/11 testów UI. [Log](CH066_CH072_Android/s26-ui-polish-instrumentation.log)
+
+Czcionka pozostaje do decyzji na później.
+
 ## Weryfikacja
 
 | Zakres | Wynik |

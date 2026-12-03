@@ -105,6 +105,9 @@ import app.chatra.core.model.ConversationSummary.Preview
 import app.chatra.ui.ChatraScreen
 import app.chatra.ui.LocalChrome
 import app.chatra.ui.common.MainDock
+import app.chatra.ui.common.PopoverItem
+import app.chatra.ui.common.PopoverPlacement
+import app.chatra.ui.common.popoverAnchor
 import app.chatra.ui.common.avatarFor
 import app.chatra.ui.common.drawTopLine
 import app.chatra.ui.common.formatListTime
@@ -116,7 +119,7 @@ fun InboxScreen(
     listState: LazyListState,
     onOpen: (ConversationId) -> Unit,
     onSearch: () -> Unit,
-    onMore: () -> Unit,
+    onMore: (androidx.compose.ui.geometry.Rect) -> Unit,
     dock: MainDock,
     onDetails: (ConversationId) -> Unit = {},
 ) {
@@ -161,6 +164,7 @@ fun InboxScreen(
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
+                flingBehavior = app.chatra.ui.common.rememberChatraFling(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + app.chatra.core.designsystem.component.dockHeight() + 16.dp),
             ) {
                 item("header") { Box(Modifier.padding(bottom = SectionGap)) { Header(onMore) } }
@@ -319,10 +323,13 @@ private fun quantize(c: Color): Color = Color(
 )
 
 @Composable
-private fun Header(onMore: () -> Unit) {
+private fun Header(onMore: (androidx.compose.ui.geometry.Rect) -> Unit) {
+    var anchor by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText("Rozmowy", Modifier.weight(1f).semantics { heading() }, style = ChatraType.ListTitle)
-        GlassCircleButton(ChatraIcons.More, "Więcej opcji", onMore)
+        Box(Modifier.popoverAnchor { anchor = it }) {
+            GlassCircleButton(ChatraIcons.More, "Więcej opcji", { onMore(anchor) })
+        }
     }
 }
 
@@ -406,8 +413,9 @@ private fun ConversationRow(row: ConversationSummary, context: RowContext) {
     val unread = row.isUnread
     val container = app.chatra.ui.LocalContainer.current
     val scope = rememberCoroutineScope()
-    var menu by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<InboxAction?>(null) }
+    var rowBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val popover = app.chatra.ui.common.LocalPopover.current
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val threshold = with(density) { SwipeThreshold.toPx() }
@@ -429,7 +437,20 @@ private fun ConversationRow(row: ConversationSummary, context: RowContext) {
             catch (_: Exception) { context.onResult(ActionResult("Nie udało się zapisać zmiany. Spróbuj ponownie.", null)) }
         }
     }
-    fun request(action: InboxAction) { if (action.needsConfirmation()) pending = action else run(action) }
+    fun request(action: InboxAction) {
+        when {
+            // Czas wyciszenia wybiera się w drugim małym menu w tym samym miejscu, jak podmenu w iOS.
+            action == InboxAction.Mute -> popover.show(rowBounds, MuteDuration.entries.map { duration -> PopoverItem(duration.label) { run(InboxAction.Mute, duration) } },
+                title = "Wycisz powiadomienia", placement = PopoverPlacement.BelowStart)
+            action.needsConfirmation() -> pending = action
+            else -> run(action)
+        }
+    }
+    fun showMenu() {
+        popover.show(rowBounds, actions.map { action ->
+            PopoverItem(actionLabel(action, row), destructive = action == InboxAction.Trash || action == InboxAction.Block) { request(action) }
+        }, title = row.title, placement = PopoverPlacement.BelowStart)
+    }
 
     val measurer = rememberTextMeasurer()
     val labelStyle = chatraText(14f, 600, color = Color.White)
@@ -440,6 +461,7 @@ private fun ConversationRow(row: ConversationSummary, context: RowContext) {
     val edge = with(density) { 16.dp.toPx() }
     Box(
         Modifier.fillMaxWidth().clipToBounds()
+            .popoverAnchor { rowBounds = it }
             .drawBehind {
                 val x = dragX
                 if (x == 0f) return@drawBehind
@@ -480,7 +502,7 @@ private fun ConversationRow(row: ConversationSummary, context: RowContext) {
                     role = Role.Button
                     customActions = actions.map { action -> CustomAccessibilityAction(actionLabel(action, row)) { request(action); true } }
                 }
-                .combinedClickable(interactionSource = null, indication = null, onClick = { context.onOpen(row.id) }, onLongClickLabel = "Akcje rozmowy", onLongClick = { menu = true })
+                .combinedClickable(interactionSource = null, indication = null, onClick = { context.onOpen(row.id) }, onLongClickLabel = "Akcje rozmowy", onLongClick = { showMenu() })
                 .padding(horizontal = 16.dp, vertical = if (app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.compact) 4.dp else 9.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -505,11 +527,7 @@ private fun ConversationRow(row: ConversationSummary, context: RowContext) {
             }
         }
     }
-    if (menu) app.chatra.ui.common.ChoiceDialog(row.title, actions.map { actionLabel(it, row) }, { index -> actions.getOrNull(index)?.let(::request) }, { menu = false })
     when (pending) {
-        InboxAction.Mute -> app.chatra.ui.common.ChoiceDialog("Wycisz powiadomienia tej rozmowy", MuteDuration.entries.map { it.label }, { index ->
-            MuteDuration.entries.getOrNull(index)?.let { run(InboxAction.Mute, it) }
-        }, { pending = null })
         InboxAction.Block -> app.chatra.ui.common.ChoiceDialog("Zablokować lokalnie uczestników? Historia pozostanie, a powiadomienia zostaną wyłączone.", listOf("Zablokuj"), {
             run(InboxAction.Block)
         }, { pending = null })

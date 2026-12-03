@@ -106,7 +106,7 @@ fun ExtrasSheet(model: ConversationViewModel, onClose: () -> Unit, onSchedule: (
     val n = picked.size
 
     SheetSurface(196.dp, "Dodaj do wiadomości") {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState(), flingBehavior = app.chatra.ui.common.rememberChatraFling()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // Uchwyt 38 × 5 ze wzorca: treść S04 przepełnia arkusz, więc Chrome skurczył go do 0 (flex-shrink),
             // a odstęp 14 został — golden ma tytuł 22 pod górną krawędzią treści.
             Spacer(Modifier.height(0.dp))

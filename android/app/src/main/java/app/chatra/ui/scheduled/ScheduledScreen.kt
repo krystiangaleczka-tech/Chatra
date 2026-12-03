@@ -110,6 +110,7 @@ fun ScheduledScreen(
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
+            flingBehavior = app.chatra.ui.common.rememberChatraFling(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + app.chatra.core.designsystem.component.dockHeight() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

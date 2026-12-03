@@ -65,6 +65,25 @@ import app.chatra.core.model.ObservableSmsRoleGate
 import app.chatra.platform.ActivityPlatform
 import app.chatra.ui.common.ChoiceDialog
 import kotlinx.coroutines.flow.first
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -142,7 +161,9 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
             }
         }
     }
+    val popover = remember { app.chatra.ui.common.PopoverState() }
     CompositionLocalProvider(
+        app.chatra.ui.common.LocalPopover provides popover,
         app.chatra.core.designsystem.theme.LocalAppearanceTokens provides tokens,
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
             androidx.compose.ui.platform.LocalDensity.current.density,
@@ -161,13 +182,29 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
             Box(Modifier.fillMaxSize().backdropSource(screenBackdrop).then(
                 if (navigator.sheet != null) Modifier.clearAndSetSemantics {} else Modifier,
             )) {
-                savedScreens.SaveableStateProvider(navigator.screen.toString()) { Screen(navigator.screen, navigator, listStates) }
+                val reference = container.referenceFrame
+                val key = ScreenKey(navigator.tab, navigator.screen, navigator.stack.count { it !is Route.Sheet })
+                AnimatedContent(
+                    key, Modifier.fillMaxSize(),
+                    transitionSpec = { screenTransition(reference) },
+                    contentKey = { it.tab.name + "/" + it.route },
+                    label = "screen",
+                ) { target ->
+                    savedScreens.SaveableStateProvider(target.route.toString()) { Screen(target.route, navigator, listStates) }
+                }
             }
-            navigator.sheet?.let { sheet ->
+            AnimatedVisibility(navigator.sheet != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(220))) {
                 Box(Modifier.fillMaxSize().background(Backgrounds.SheetScrim)
                     .clickable(interactionSource = null, indication = null) {}
                     .clearAndSetSemantics {})
-                ProvideBackdrop(screenBackdrop) {
+            }
+            AnimatedContent(
+                navigator.sheet, Modifier.fillMaxSize(),
+                transitionSpec = { sheetTransition(container.referenceFrame) },
+                contentKey = { it?.toString() },
+                label = "sheet",
+            ) { sheet ->
+                if (sheet != null) ProvideBackdrop(screenBackdrop) {
                     Box(Modifier.fillMaxSize().semantics { paneTitle = when (sheet) {
                         is Route.NewMessage -> "Nowa wiadomość"
                         is Route.Extras -> "Dodatki"
@@ -175,6 +212,7 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
                     } }) { Sheet(sheet, navigator) }
                 }
             }
+            ProvideBackdrop(screenBackdrop) { app.chatra.ui.common.PopoverHost(popover) }
         }
     }
 }
@@ -188,7 +226,7 @@ private fun Screen(route: Route, navigator: Navigator, listStates: MutableMap<Ta
     val c = LocalContainer.current
     val dock = MainDock(navigator.tab, navigator::select) { navigator.push(Route.NewMessage()) }
     val scope = rememberCoroutineScope()
-    var inboxMenu by remember { mutableStateOf(false) }
+    val popover = app.chatra.ui.common.LocalPopover.current
     var confirmAllRead by remember { mutableStateOf(0) }
     when (route) {
         Route.Start -> {
@@ -199,7 +237,20 @@ private fun Screen(route: Route, navigator: Navigator, listStates: MutableMap<Ta
         Route.Inbox -> {
             val model = viewModel { InboxViewModel(c.conversations) }
             val list = listStates.getOrPut(Tab.Conversations) { rememberLazyListState() }
-            InboxScreen(model, list, { navigator.push(Route.Conversation(it)) }, { navigator.push(Route.Search()) }, { inboxMenu = true }, dock,
+            InboxScreen(model, list, { navigator.push(Route.Conversation(it)) }, { navigator.push(Route.Search()) }, { anchor ->
+                popover.show(anchor, listOf(
+                    // CH070: masowe oznaczenie powyżej progu wymaga potwierdzenia z liczbą rozmów.
+                    app.chatra.ui.common.PopoverItem("Oznacz wszystkie jako przeczytane") {
+                        scope.launch {
+                            val unread = runCatching { c.conversations.inbox().first().count { it.isUnread && !it.trashed && !it.blocked } }.getOrDefault(0)
+                            if (unread > MarkAllReadConfirmThreshold) confirmAllRead = unread else runCatching { c.conversations.markAllRead() }
+                        }
+                    },
+                    app.chatra.ui.common.PopoverItem("Ustawienia") { navigator.select(Tab.Settings) },
+                    app.chatra.ui.common.PopoverItem("Pomoc") { navigator.push(Route.Help) },
+                    app.chatra.ui.common.PopoverItem("Projekty uzupełniające") { navigator.push(Route.DesignCatalog) },
+                ))
+            }, dock,
                 onDetails = { navigator.push(Route.ConversationDetails(it)) })
         }
         is Route.Conversation -> {
@@ -258,18 +309,6 @@ private fun Screen(route: Route, navigator: Navigator, listStates: MutableMap<Ta
         Route.DesignCatalog -> DesignCatalogScreen { navigator.back() }
         else -> Placeholder(route.toString())
     }
-    if (inboxMenu) ChoiceDialog("Rozmowy", listOf("Oznacz wszystkie jako przeczytane", "Ustawienia", "Pomoc", "Projekty uzupełniające"), { option ->
-        when (option) {
-            // CH070: masowe oznaczenie powyżej progu wymaga potwierdzenia z liczbą rozmów.
-            0 -> scope.launch {
-                val unread = runCatching { c.conversations.inbox().first().count { it.isUnread && !it.trashed && !it.blocked } }.getOrDefault(0)
-                if (unread > MarkAllReadConfirmThreshold) confirmAllRead = unread else runCatching { c.conversations.markAllRead() }
-            }
-            1 -> navigator.select(Tab.Settings)
-            2 -> navigator.push(Route.Help)
-            3 -> navigator.push(Route.DesignCatalog)
-        }
-    }, { inboxMenu = false })
     if (confirmAllRead > 0) ChoiceDialog("Oznaczyć $confirmAllRead rozmów jako przeczytane? Nieprzeczytane wiadomości nie zostaną otwarte.", listOf("Oznacz wszystkie"), {
         scope.launch { runCatching { c.conversations.markAllRead() } }
     }, { confirmAllRead = 0 })
@@ -324,4 +363,37 @@ private fun galleryAccess(container: AppContainer): kotlinx.coroutines.flow.Flow
 @Composable
 internal fun Placeholder(name: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BasicText(name, style = ChatraType.Body) }
+}
+
+
+/** Klucz ekranu dla przejść: kierunek wynika z głębokości stosu, zmiana karty to przenikanie. */
+private data class ScreenKey(val tab: Tab, val route: Route, val depth: Int)
+
+private val PushEasing = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
+
+/** Przejścia jak w iOS: nowy ekran wjeżdża z prawej, poprzedni cofa się o ćwierć i przygasa; powrót odwrotnie. */
+private fun AnimatedContentTransitionScope<ScreenKey>.screenTransition(reference: Boolean): ContentTransform {
+    if (reference) return EnterTransition.None togetherWith ExitTransition.None
+    val from = initialState
+    val to = targetState
+    val slide = tween<IntOffset>(360, easing = PushEasing)
+    val fade = tween<Float>(360, easing = PushEasing)
+    return when {
+        from.tab != to.tab -> fadeIn(tween(220, delayMillis = 40)) togetherWith fadeOut(tween(160))
+        to.depth > from.depth -> slideInHorizontally(slide) { it } togetherWith (slideOutHorizontally(slide) { -it / 4 } + fadeOut(fade, targetAlpha = 0.55f))
+        to.depth < from.depth -> ((slideInHorizontally(slide) { -it / 4 } + fadeIn(fade, initialAlpha = 0.55f)) togetherWith slideOutHorizontally(slide) { it })
+            .apply { targetContentZIndex = -1f }
+        else -> fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+    }.using(SizeTransform(clip = false) { _, _ -> snap() })
+}
+
+/** Arkusze wysuwają się od dołu; zmiana arkusza (Dodatki → Zaplanuj) to krótkie przenikanie. */
+private fun AnimatedContentTransitionScope<Route.Sheet?>.sheetTransition(reference: Boolean): ContentTransform {
+    if (reference) return EnterTransition.None togetherWith ExitTransition.None
+    val slide = tween<IntOffset>(380, easing = PushEasing)
+    return when {
+        initialState == null -> slideInVertically(slide) { it } togetherWith ExitTransition.None
+        targetState == null -> EnterTransition.None togetherWith (slideOutVertically(tween(280, easing = FastOutLinearInEasing)) { it } + fadeOut(tween(280)))
+        else -> fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+    }.using(SizeTransform(clip = false) { _, _ -> snap() })
 }

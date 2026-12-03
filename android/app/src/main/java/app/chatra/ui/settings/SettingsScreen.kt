@@ -38,7 +38,7 @@ fun SettingsScreen(onAction: (SettingsEntry) -> Unit, dock: MainDock, onHelp: ()
     val chrome = LocalChrome.current
     val card = GlassStyles.Card.copy(from = ChatraColors.white(.82f), to = ChatraColors.white(.58f), border = ChatraColors.white(.9f))
     ChatraScreen(Backgrounds.Settings, floating = { dock.Render(Modifier.align(Alignment.BottomStart)) }) {
-        LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + app.chatra.core.designsystem.component.dockHeight() + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), flingBehavior = app.chatra.ui.common.rememberChatraFling(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(52.dp), bottom = chrome.bottom(26.dp) + app.chatra.core.designsystem.component.dockHeight() + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BasicText("Ustawienia", Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = ChatraType.ListTitle) }
             item {
                 GlassSurface(card.copy(to = ChatraColors.white(.56f)), RoundedCornerShape(24.dp), Modifier.fillMaxWidth(), shadows = listOf(Shadows.Card)) {

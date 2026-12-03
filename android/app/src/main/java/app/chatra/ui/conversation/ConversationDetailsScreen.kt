@@ -49,6 +49,11 @@ import app.chatra.ui.LocalContainer
 import app.chatra.ui.common.ChoiceDialog
 import app.chatra.ui.common.SimPicker
 import app.chatra.ui.common.TextAction
+import androidx.compose.foundation.layout.Box
+import app.chatra.ui.common.LocalPopover
+import app.chatra.ui.common.PopoverItem
+import app.chatra.ui.common.PopoverPlacement
+import app.chatra.ui.common.popoverAnchor
 import app.chatra.ui.common.avatarFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -98,6 +103,17 @@ fun ConversationDetailsScreen(
     val exporter = remember(context) { app.chatra.local.ConversationExporter(context.applicationContext) }
     // Skrót: wyłącznie w pełnej wersji (identyfikatory demo nie przechodzą walidacji wejścia) i gdy launcher go obsługuje.
     val shortcutAvailable = !container.isDemo && shortcuts.supported
+    val popover = LocalPopover.current
+    var moreBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    fun moreOptions(summary: app.chatra.core.model.ConversationSummary): List<Pair<String, () -> Unit>> = buildList {
+        add("Zaplanuj wiadomość" to { onSchedule() })
+        add((if (allBlocked) "Odblokuj lokalnie" else "Zablokuj lokalnie") to {
+            if (container.organization.editable) dialog = DetailsDialog.Block else error = "Zmiana blokad jest niedostępna w tym wariancie aplikacji."
+        })
+        add("Eksportuj rozmowę…" to { dialog = DetailsDialog.ExportRange })
+        if (shortcutAvailable) add("Dodaj skrót na ekranie głównym…" to { dialog = DetailsDialog.Shortcut })
+        add("Przenieś do kosza…" to { dialog = DetailsDialog.Trash })
+    }
 
     fun change(action: suspend () -> Unit) {
         if (busy) return
@@ -121,7 +137,7 @@ fun ConversationDetailsScreen(
     ChatraScreen(Backgrounds.Conversation) {
         Column(
             Modifier.fillMaxSize().semantics { paneTitle = "Szczegóły rozmowy" }
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = app.chatra.ui.common.rememberChatraFling())
                 .padding(start = 16.dp, end = 16.dp, top = chrome.top(24.dp), bottom = chrome.bottom(24.dp)),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -168,7 +184,13 @@ fun ConversationDetailsScreen(
                     SimChoice.NoSim -> "Brak dostępnej karty SIM."
                 }, style = chatraText(14f, color = ChatraColors.TextSecondary))
                 DetailsAction("Wspólne media", !busy && container.gallery != null, onGallery)
-                DetailsAction("Więcej", !busy) { dialog = DetailsDialog.More }
+                Box(Modifier.fillMaxWidth().popoverAnchor { moreBounds = it }) {
+                    DetailsAction("Więcej", !busy) {
+                        popover.show(moreBounds, moreOptions(summary).map { (label, action) ->
+                            PopoverItem(label, destructive = label.startsWith("Przenieś do kosza")) { action() }
+                        }, placement = PopoverPlacement.BelowStart)
+                    }
+                }
                 DetailsAction("Wróć do wiadomości", !busy, onBack)
             }
         }
@@ -183,18 +205,7 @@ fun ConversationDetailsScreen(
                 container.notifications.update { it.copy(mutedUntil = it.mutedUntil + (summary.id.value to until)) }
             }
         }, { dialog = null })
-        DetailsDialog.More -> {
-            val options = buildList {
-                add("Zaplanuj wiadomość" to { onSchedule() })
-                add((if (allBlocked) "Odblokuj lokalnie" else "Zablokuj lokalnie") to {
-                    if (container.organization.editable) dialog = DetailsDialog.Block else error = "Zmiana blokad jest niedostępna w tym wariancie aplikacji."
-                })
-                add("Eksportuj rozmowę…" to { dialog = DetailsDialog.ExportRange })
-                if (shortcutAvailable) add("Dodaj skrót na ekranie głównym…" to { dialog = DetailsDialog.Shortcut })
-                add("Przenieś do kosza…" to { dialog = DetailsDialog.Trash })
-            }
-            ChoiceDialog("Więcej działań", options.map { it.first }, { choice -> options.getOrNull(choice)?.second?.invoke() }, { if (dialog == DetailsDialog.More) dialog = null })
-        }
+        DetailsDialog.More -> Unit
         // CH071: zakres i numery wybiera użytkownik, zanim powstanie plik; eksport obejmuje tylko tę rozmowę.
         DetailsDialog.ExportRange -> ChoiceDialog("Co wyeksportować? Plik tekstowy trafi tylko tam, gdzie go udostępnisz.", app.chatra.local.ExportRange.entries.map { it.label }, { choice ->
             exportRange = app.chatra.local.ExportRange.entries[choice]

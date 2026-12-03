@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 fun DetailPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val chrome = LocalChrome.current
     ChatraScreen(Backgrounds.Settings) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = chrome.top(50.dp), bottom = chrome.bottom(24.dp)), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = app.chatra.ui.common.rememberChatraFling()).padding(start = 16.dp, end = 16.dp, top = chrome.top(50.dp), bottom = chrome.bottom(24.dp)), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 GlassCircleButton(ChatraIcons.ChevronLeft, "Wróć", onBack)
                 BasicText(title, Modifier.weight(1f).semantics { heading() }, style = chatraText(25f, 700))

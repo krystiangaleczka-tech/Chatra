@@ -39,6 +39,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -117,6 +119,7 @@ fun ConversationScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val density = LocalDensity.current.density
     val nativeDrafts = !LocalContainer.current.isDemo
+    val reference = LocalContainer.current.referenceFrame
     val savedDrafts by model.savedDrafts.collectAsStateWithLifecycle()
     var draftPicker by remember { mutableStateOf(false) }
     var composerHeight by remember { mutableIntStateOf(0) }
@@ -126,6 +129,7 @@ fun ConversationScreen(
     ChatraScreen(
         Backgrounds.Conversation,
         floating = {
+            if (!reference) ScrollEdges(top, bottom)
             Header(state, { model.leave(onBack) }, onDetails, Modifier.align(Alignment.TopStart).padding(top = chrome.top(50.dp), start = 12.dp, end = 12.dp).onSizeChanged { headerHeight = (it.height / density).toInt() })
             Composer(state, model, onExtras, onPickSim, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = chrome.bottom(26.dp)).onSizeChanged { composerHeight = (it.height / density).toInt() })
         },
@@ -167,8 +171,10 @@ fun ConversationScreen(
             if (readyToMark) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 snapshotFlow {
                     val layout = list.layoutInfo
-                    val viewport = layout.viewportEndOffset - layout.viewportStartOffset
-                    layout.visibleItemsInfo.filter { viewport > 0 && minOf(it.offset + it.size, layout.viewportEndOffset) - maxOf(it.offset, layout.viewportStartOffset) >= minOf(it.size, viewport / 2) }
+                    // Pod szkłem nagłówka i paska treść jest rozmyta: liczy się tylko obszar między nimi.
+                    val end = layout.viewportEndOffset - layout.afterContentPadding
+                    val viewport = end
+                    layout.visibleItemsInfo.filter { viewport > 0 && minOf(it.offset + it.size, end) - maxOf(it.offset, 0) >= minOf(it.size, viewport / 2) }
                         .mapNotNull { messagesByKey[it.key] }
                         .filter { it.direction == Direction.Incoming }.map { it.ref }.toSet()
                 }.distinctUntilChanged().collect { if (it.isNotEmpty()) model.onShown(it) }
@@ -181,13 +187,16 @@ fun ConversationScreen(
                 else if (state.hasOlder) model.loadOlder()
             }
         }
-        // Wzorzec przycina historię do obszaru 108…(844−150); nagłówek nie leży nad wiadomościami.
+        // Plansza referencyjna (CH006/CH055) przycina historię do obszaru 108…(844−150). W aplikacji historia
+        // przewija się pod szklanym nagłówkiem i paskiem wpisywania (uwaga właściciela 3.12.2026).
         LazyColumn(
-            Modifier.fillMaxSize().padding(top = top, bottom = bottom).clipToBounds(),
+            if (reference) Modifier.fillMaxSize().padding(top = top, bottom = bottom).clipToBounds() else Modifier.fillMaxSize(),
             state = list,
+            flingBehavior = app.chatra.ui.common.rememberChatraFling(),
             reverseLayout = true,
             verticalArrangement = Arrangement.spacedBy(if (app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.compact) 3.dp else 6.dp, Alignment.Bottom),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
+            contentPadding = if (reference) androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+                else androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = bottom),
         ) {
             if (missingTarget) item("missing-source") {
                 Column {
@@ -211,7 +220,8 @@ fun ConversationScreen(
         }
         val dividerAbove by remember(list, dividerIndex) {
             androidx.compose.runtime.derivedStateOf {
-                val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                val info = list.layoutInfo
+                val last = info.visibleItemsInfo.lastOrNull { it.offset < info.viewportEndOffset - info.afterContentPadding }?.index ?: -1
                 dividerIndex >= 0 && last in 0 until dividerIndex
             }
         }
@@ -286,25 +296,32 @@ private fun RowContent(row: Row, state: ConversationState, model: ConversationVi
 private fun Modifier.messageActions(m: Message): Modifier {
     if (m.body.isEmpty()) return this
     val context = androidx.compose.ui.platform.LocalContext.current
-    var menu by remember { mutableStateOf(false) }
-    if (menu) app.chatra.ui.common.ChoiceDialog("Wiadomość", listOf("Kopiuj tekst", "Udostępnij…"), { choice ->
-        when (choice) {
-            0 -> copyMessage(context, m.body)
-            1 -> runCatching {
-                context.startActivity(android.content.Intent.createChooser(
-                    android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, m.body),
-                    "Udostępnij wiadomość",
-                ))
-            }
+    val popover = app.chatra.ui.common.LocalPopover.current
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val share = {
+        runCatching {
+            context.startActivity(android.content.Intent.createChooser(
+                android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, m.body),
+                "Udostępnij wiadomość",
+            ))
         }
-    }, { menu = false })
+        Unit
+    }
+    val open = {
+        // Menu wyrasta z dymka: przy wiadomości przychodzącej od lewej, przy wysłanej od prawej krawędzi.
+        popover.show(bounds, listOf(
+            app.chatra.ui.common.PopoverItem("Kopiuj tekst") { copyMessage(context, m.body) },
+            app.chatra.ui.common.PopoverItem("Udostępnij…") { share() },
+        ), placement = if (m.direction == Direction.Incoming) app.chatra.ui.common.PopoverPlacement.BelowStart else app.chatra.ui.common.PopoverPlacement.BelowEnd)
+    }
     return this
-        .pointerInput(m.ref) { detectTapGestures(onLongPress = { menu = true }) }
+        .onGloballyPositioned { bounds = it.boundsInRoot() }
+        .pointerInput(m.ref) { detectTapGestures(onLongPress = { open() }) }
         .semantics {
-            onLongClick("Działania wiadomości") { menu = true; true }
+            onLongClick("Działania wiadomości") { open(); true }
             customActions = listOf(
                 CustomAccessibilityAction("Kopiuj tekst") { copyMessage(context, m.body); true },
-                CustomAccessibilityAction("Udostępnij wiadomość") { menu = true; true },
+                CustomAccessibilityAction("Udostępnij wiadomość") { share(); true },
             )
         }
 }
@@ -591,10 +608,18 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, onE
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!reference) {
-            state.error?.let { BasicText(it, style = chatraText(13f, color = ChatraColors.ErrorText)) }
-            if (!state.sendingAvailable && state.summary?.isGroupMms == true) BasicText("Wysyłanie grupowego MMS nie jest jeszcze dostępne.", style = chatraText(13f, color = ChatraColors.TextSecondary))
-            if (!state.counter.preservesText) BasicText("System zmieniłby treść. Sprawdź podgląd licznika.", style = chatraText(13f, color = ChatraColors.ErrorText))
-            if (state.text.length > 16384) BasicText("Wiadomość jest zbyt długa. Podziel ją przed wysłaniem.", style = chatraText(13f, color = ChatraColors.ErrorText))
+            val notices = listOfNotNull(
+                state.error?.let { it to true },
+                ("Wysyłanie grupowego MMS nie jest jeszcze dostępne." to false).takeIf { !state.sendingAvailable && state.summary?.isGroupMms == true },
+                ("System zmieniłby treść. Sprawdź podgląd licznika." to true).takeIf { !state.counter.preservesText },
+                ("Wiadomość jest zbyt długa. Podziel ją przed wysłaniem." to true).takeIf { state.text.length > 16384 },
+            )
+            // Pasek wisi nad historią, więc komunikaty dostają własne szkło zamiast gołego tekstu na wiadomościach.
+            if (notices.isNotEmpty()) GlassSurface(GlassStyles.Card, RoundedCornerShape(18.dp), Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    notices.forEach { (text, error) -> BasicText(text, style = chatraText(13f, color = if (error) ChatraColors.ErrorText else ChatraColors.TextSecondary)) }
+                }
+            }
             app.chatra.ui.settings.PermissionPrompt(app.chatra.platform.AccessFeature.Sms)
         }
         FlowRow(Modifier.fillMaxWidth().padding(start = 52.dp, end = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -603,7 +628,9 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, onE
                 // Fixture S03 zachowuje literalny, błędny licznik ze wzorca (CH006, wyjątek).
                 val label = if (reference && state.text == "Kupię kwiaty dla Ani") "21/160 · 1 SMS" else state.counter.label
                 if (reference) BasicText(label, style = chatraText(12f, color = ChatraColors.TextTertiary).copy(fontFeatureSettings = "tnum"))
-                else app.chatra.ui.common.SmsCounterAction(state.text, (state.sim as? SimChoice.Ready)?.sim?.id, model::onText)
+                else GlassSurface(GlassStyles.SimChip, RoundedCornerShape(16.dp)) {
+                    app.chatra.ui.common.SmsCounterAction(state.text, (state.sim as? SimChoice.Ready)?.sim?.id, model::onText, Modifier.padding(horizontal = 10.dp))
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -658,7 +685,7 @@ private fun SimChip(choice: SimChoice, onPick: () -> Unit) {
 private fun dividerFullyVisible(list: androidx.compose.foundation.lazy.LazyListState, index: Int): Boolean {
     val info = list.layoutInfo
     val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
-    return item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset
+    return item.offset >= 0 && item.offset + item.size <= info.viewportEndOffset - info.afterContentPadding
 }
 
 /** Lista jest odwrócona: scrollToItem kładzie separator na dole, a przewinięcie wstecz unosi go pod nagłówek. */
@@ -666,6 +693,23 @@ private suspend fun scrollDividerToTop(list: androidx.compose.foundation.lazy.La
     list.scrollToItem(index)
     val info = list.layoutInfo
     val size = info.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: 0
-    val viewport = info.viewportEndOffset - info.viewportStartOffset
+    val viewport = info.viewportEndOffset - info.afterContentPadding
     list.scrollBy(-(viewport - size).coerceAtLeast(0).toFloat())
+}
+
+
+/**
+ * Miękkie wygaszenie historii przy krawędziach, jak „scroll edge” w iOS: wiadomości przechodzą pod szkło
+ * nagłówka i paska, a pasek stanu i przyciski pozostają czytelne. Bez osobnego pudełka z tłem.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ScrollEdges(top: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp) {
+    val tone = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.background
+    // Pasek stanu i nagłówek muszą zostać czytelne: pod nimi treść prawie znika, niżej łagodnie się odsłania.
+    Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(top + 12.dp).background(
+        androidx.compose.ui.graphics.Brush.verticalGradient(0f to tone.copy(alpha = 0.96f), 0.62f to tone.copy(alpha = 0.86f), 1f to tone.copy(alpha = 0f)),
+    ))
+    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(bottom * 0.7f).background(
+        androidx.compose.ui.graphics.Brush.verticalGradient(0f to tone.copy(alpha = 0f), 0.6f to tone.copy(alpha = 0.45f), 1f to tone.copy(alpha = 0.75f)),
+    ))
 }

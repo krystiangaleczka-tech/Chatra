@@ -9,6 +9,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -30,7 +31,7 @@ class InboxQuickActionsTest {
     @Test
     fun swipeMenuAndScreenReaderActionReachTheSameReadState() = inbox {
         val before = unreadFilter()
-        row("Paczka24").performTouchInput { swipeRight(startX = left + 80f, endX = right - 20f) }
+        row("Paczka24").performScrollTo().performTouchInput { swipeRight(startX = left + 80f, endX = right - 20f) }
         compose.waitUntil(3_000) { unreadFilter() == before - 1 }
         compose.onNodeWithText("Oznaczono jako przeczytane").assertExists()
 
@@ -48,17 +49,18 @@ class InboxQuickActionsTest {
 
     @Test
     fun swipeLeftPinsAndUndoRestoresWithoutDestructiveActions() = inbox {
-        row("Kasia Zielińska").performTouchInput { swipeLeft(startX = right - 80f, endX = left + 20f) }
+        // Na małym ekranie emulatora CI dolne wiersze leżą pod paskiem kart: gest na widocznym wierszu.
+        row("Tomek Wiśniewski").performScrollTo().performTouchInput { swipeLeft(startX = right - 80f, endX = left + 20f) }
         compose.onNodeWithText("Przypięto rozmowę").assertExists()
         compose.onNodeWithText("Cofnij").performClick()
         compose.waitUntil(3_000) { compose.onAllNodesWithText("Przypięto rozmowę").fetchSemanticsNodes().isEmpty() }
         // Kosz i blokada są tylko w menu i zawsze z potwierdzeniem.
-        row("Kasia Zielińska").performTouchInput { longClick() }
+        row("Tomek Wiśniewski").performScrollTo().performTouchInput { longClick() }
         compose.onNodeWithText("Przenieś do kosza…").performClick()
         compose.onNodeWithText("Przenieść dotychczasowe wiadomości do kosza", substring = true).assertExists()
         compose.onAllNodesWithText("Anuluj").fetchSemanticsNodes().let { assertEquals(1, it.size) }
         compose.onNodeWithText("Anuluj").performClick()
-        row("Kasia Zielińska").assertExists()
+        row("Tomek Wiśniewski").assertExists()
     }
 
     @Test

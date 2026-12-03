@@ -63,7 +63,7 @@ fun SearchScreen(model: SearchViewModel, onCancel: () -> Unit, onResult: (Messag
     var typed by remember(model) { mutableStateOf(model.query.value) }
     val onText: (String) -> Unit = { value -> typed = value.take(512); model.text(value) }
     ChatraScreen(Backgrounds.Search) {
-        LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(54.dp), bottom = chrome.bottom(26.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), flingBehavior = app.chatra.ui.common.rememberChatraFling(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(54.dp), bottom = chrome.bottom(26.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassSurface(GlassStyles.Input.copy(from = Color.White.copy(alpha = .9f), to = Color.White.copy(alpha = .66f)), RoundedCornerShape(22.dp), Modifier.weight(1f).heightIn(min = 46.dp), shadows = listOf(Shadows.Control)) {

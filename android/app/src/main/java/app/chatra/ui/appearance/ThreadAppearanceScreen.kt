@@ -79,7 +79,7 @@ fun ThreadAppearanceScreen(id: ConversationId, onBack: () -> Unit) {
         }
     }
     ChatraScreen(Backgrounds.Appearance) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = app.chatra.ui.common.rememberChatraFling())
             .padding(start = 16.dp, end = 16.dp, top = chrome.top(24.dp), bottom = chrome.bottom(24.dp))
             .semantics { paneTitle = "Wygląd rozmowy" }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

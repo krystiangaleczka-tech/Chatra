@@ -50,7 +50,7 @@ fun AppearanceScreen(store: PreferenceStore<AppearancePrefs>, onPro: () -> Unit 
     fun update(transform: (AppearancePrefs) -> AppearancePrefs) { scope.launch { store.update(transform) } }
     val chrome = LocalChrome.current
     ChatraScreen(Backgrounds.Appearance) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = chrome.top(50.dp), bottom = chrome.bottom(20.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = app.chatra.ui.common.rememberChatraFling()).padding(start = 16.dp, end = 16.dp, top = chrome.top(50.dp), bottom = chrome.bottom(20.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GlassCircleButton(ChatraIcons.ChevronLeft, "Wróć do ustawień", onBack, size = 46.dp)
                 BasicText("Wygląd", Modifier.semantics { heading() }, style = ChatraType.AppearanceTitle)

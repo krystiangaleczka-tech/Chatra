@@ -115,6 +115,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
+    // Espresso 3.5 z Compose ui-test woła usunięte w API 37 InputManager.getInstance (Android 17, S26).
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     "androidTestDemoImplementation"(platform(libs.compose.bom))
     "androidTestDemoImplementation"("androidx.compose.ui:ui-test-junit4")
 }

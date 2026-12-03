@@ -127,7 +127,7 @@ fun ScheduleSheet(
         SheetHandle()
         Header(onBack)
         // Środek przewija się przy dużym foncie; CTA zostaje przypięte (flex: 1 nad nim we wzorcu).
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState(), flingBehavior = app.chatra.ui.common.rememberChatraFling()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             RecipientCard(recipient, body)
             Shortcuts(shortcuts, local, onPick = { local = it }, onOther = pickDate)
             Fields(

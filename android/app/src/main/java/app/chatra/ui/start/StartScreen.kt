@@ -108,7 +108,7 @@ internal fun StartContent(state: SetupState, onPrimary: () -> Unit, onPrivacy: (
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val viewport = maxHeight
             // Treść przewija się na małym ekranie i przy dużym foncie; na wzorcu 844 dp mieści się z odstępem (flex: 1).
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), flingBehavior = app.chatra.ui.common.rememberChatraFling())) {
                 FlexColumn(viewport, chrome.top(60.dp), chrome.bottom(28.dp), 14.dp, Modifier.padding(horizontal = 20.dp)) {
                         // height: 60px + border 1px (content-box) → 62 na zewnątrz; waga kurczenia = 60.
                         Logo(Modifier.layoutId(FlexItem.Shrink(62.dp, weight = 60f)))
