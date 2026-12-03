@@ -172,7 +172,7 @@ INSTRUMENTATION_STATUS: test=rapidHardwareTypingKeepsNewMessageTextAndRecipient
 INSTRUMENTATION_STATUS_CODE: 0
 INSTRUMENTATION_RESULT: stream=
 
-Time: 39,301
+Time: 41,662
 
 OK (12 tests)
 

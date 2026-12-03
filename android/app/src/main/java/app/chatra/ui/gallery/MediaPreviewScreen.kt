@@ -12,7 +12,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.gestures.draggable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -207,44 +210,95 @@ fun MediaPreviewScreen(
             val carouselBottom = if (list.size > 1) stripTop - 12.dp else barTop - 12.dp
             val carouselHeight = (carouselBottom - carouselTop).coerceAtLeast(120.dp)
             val pageWidth = maxWidth - CarouselPadding * 2
-            // Powiększenie: zdjęcie na 90% szerokości ekranu, ale nie wyżej niż obszar nad przyciskami.
-            val expandScale = minOf(maxWidth * 0.9f / pageWidth, (barTop - chrome.top(72.dp)) / carouselHeight).coerceAtLeast(1f)
+            // Powiększenie: zdjęcie na 96% szerokości ekranu, ale nie wyżej niż obszar nad przyciskami.
+            val expandScale = minOf(maxWidth * 0.96f / pageWidth, (barTop - chrome.top(72.dp)) / carouselHeight).coerceAtLeast(1f)
             val centerShift = with(density) { ((chrome.top(72.dp) + barTop) / 2 - (carouselTop + carouselHeight / 2)).toPx() }
             val expand by androidx.compose.animation.core.animateFloatAsState(if (expanded) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 380f), label = "expand")
 
-            // Gest pionowy: w górę powiększa, w dół wraca z powiększenia, a z karuzeli zamyka podgląd.
-            val drag = remember { androidx.compose.animation.core.Animatable(0f) }
+            // Gest „żywy” w obu osiach: pionowe przeciąganie jest śledzone równolegle z przewijaniem w bok, więc
+            // zdjęcie można ściągnąć w dół także w trakcie przesuwania w lewo lub w prawo. W górę powiększa,
+            // w dół wraca z powiększenia, a z karuzeli zamyka podgląd. Dotknięcie zdjęcia powiększa lub zmniejsza,
+            // dotknięcie sąsiedniego przewija do niego.
+            var dragY by remember { mutableFloatStateOf(0f) }
+            var exiting by remember { mutableStateOf(false) }
             val threshold = with(density) { 90.dp.toPx() }
-            val exitScope = rememberCoroutineScope()
+            val screenHeight = with(density) { maxHeight.toPx() }
+            val gestureScope = rememberCoroutineScope()
+            val touchSlop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop
+            fun animateDrag(to: Float, spec: androidx.compose.animation.core.AnimationSpec<Float>, then: () -> Unit = {}) {
+                gestureScope.launch { androidx.compose.animation.core.animate(dragY, to, animationSpec = spec) { value, _ -> dragY = value }; then() }
+            }
             fun settle(velocity: Float) {
-                val distance = drag.value
-                exitScope.launch {
-                    when {
-                        distance < -threshold || velocity < -1400f -> { expanded = true; drag.animateTo(0f) }
-                        (distance > threshold || velocity > 1400f) && expanded -> { expanded = false; drag.animateTo(0f) }
-                        distance > threshold || velocity > 1400f -> onBack()
-                        else -> drag.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f))
+                when {
+                    dragY < -threshold || velocity < -1400f -> { expanded = true; animateDrag(0f, androidx.compose.animation.core.spring(stiffness = 420f)) }
+                    (dragY > threshold || velocity > 1400f) && expanded -> { expanded = false; animateDrag(0f, androidx.compose.animation.core.spring(stiffness = 420f)) }
+                    dragY > threshold || velocity > 1400f -> {
+                        // Zdjęcie odjeżdża w dół i gaśnie, dopiero potem zamykamy ekran (bez szarpnięcia przejścia).
+                        exiting = true
+                        animateDrag(screenHeight * 0.6f, androidx.compose.animation.core.tween(170, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { onBack() }
                     }
+                    else -> animateDrag(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f))
                 }
             }
-            val dismissProgress = { (drag.value / (threshold * 3)).coerceIn(0f, 1f) * (1f - expand) }
+            fun tap(x: Float, width: Float) {
+                val padding = with(density) { CarouselPadding.toPx() }
+                when {
+                    expanded -> expanded = false
+                    x < padding && pager.currentPage > 0 -> gestureScope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
+                    x > width - padding && pager.currentPage < list.lastIndex -> gestureScope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                    else -> expanded = true
+                }
+            }
+            val dismissProgress = { (dragY / (threshold * 3)).coerceIn(0f, 1f) * (1f - expand) }
+            val chromeAlpha = { if (exiting) 0f else 1f - dismissProgress() * 1.4f }
 
             Carousel(
                 pager, list, carouselTop, maxHeight - carouselBottom, expanded,
                 pageTransform = { page ->
-                    val isCurrent = page == pager.currentPage
-                    val scale = lerp(1f, expandScale, expand)
-                    if (isCurrent) {
-                        scaleX *= scale * (1f - dismissProgress() * 0.25f); scaleY *= scale * (1f - dismissProgress() * 0.25f)
-                        translationY += centerShift * expand + drag.value * (if (expanded) 0.35f else 0.6f)
+                    if (page == pager.currentPage) {
+                        val scale = lerp(1f, expandScale, expand)
+                        scaleX *= scale; scaleY *= scale
+                        translationY += centerShift * expand
                     } else alpha *= 1f - expand
                 },
                 modifier = Modifier
-                    .draggable(
-                        orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
-                        state = androidx.compose.foundation.gestures.rememberDraggableState { delta -> exitScope.launch { drag.snapTo(drag.value + delta) } },
-                        onDragStopped = { velocity -> settle(velocity) },
-                    )
+                    .graphicsLayer {
+                        // Cała karuzela idzie za palcem: także sąsiednie zdjęcia w trakcie przewijania w bok.
+                        val shrink = 1f - dismissProgress() * 0.22f
+                        translationY = dragY * (if (expanded) 0.4f else 0.75f)
+                        scaleX = shrink; scaleY = shrink
+                        alpha = if (exiting) (1f - dragY / (screenHeight * 0.6f)).coerceIn(0f, 1f) else 1f
+                    }
+                    .pointerInput(list, expanded) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                            tracker.addPosition(down.uptimeMillis, down.position)
+                            var vertical = false
+                            var moved = false
+                            var startY = 0f
+                            var last = down
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.size > 1) { vertical = false; moved = true; break }
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                last = change
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                val dx = change.position.x - down.position.x
+                                val dy = change.position.y - down.position.y
+                                if (!moved && (kotlin.math.abs(dx) > touchSlop || kotlin.math.abs(dy) > touchSlop)) moved = true
+                                if (!vertical && kotlin.math.abs(dy) > touchSlop * 1.5f) { vertical = true; startY = dy - dragY }
+                                if (vertical && !exiting) dragY = dy - startY
+                                if (!change.pressed) break
+                            }
+                            if (exiting) return@awaitEachGesture
+                            when {
+                                vertical -> settle(tracker.calculateVelocity().y)
+                                !moved && last.uptimeMillis - down.uptimeMillis < 400 -> tap(down.position.x, size.width.toFloat())
+                                dragY != 0f -> animateDrag(0f, androidx.compose.animation.core.spring(stiffness = 500f))
+                            }
+                        }
+                    }
                     .semantics {
                         stateDescription = if (expanded) "Powiększone" else "Karuzela"
                         customActions = listOf(
@@ -256,7 +310,7 @@ fun MediaPreviewScreen(
             ) { error = it }
 
             // Nagłówek: powrót po lewej, licznik dokładnie na środku ekranu.
-            Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = chrome.top(10.dp)).height(48.dp)) {
+            Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = chrome.top(10.dp)).height(48.dp).graphicsLayer { alpha = chromeAlpha().coerceIn(0f, 1f) }) {
                 GlassCircleButton(ChatraIcons.ChevronLeft, "Wróć", onBack, size = 48.dp, modifier = Modifier.align(Alignment.CenterStart))
                 GlassSurface(GlassStyles.DayChip, RoundedCornerShape(18.dp), Modifier.align(Alignment.Center)) {
                     BasicText("${pager.currentPage + 1} z ${list.size}", Modifier.padding(horizontal = 14.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -266,7 +320,7 @@ fun MediaPreviewScreen(
 
             if (list.size > 1) Box(
                 Modifier.fillMaxWidth().padding(top = stripTop).height(StripHeight).padding(horizontal = 12.dp)
-                    .graphicsLayer { alpha = 1f - expand; translationY = 40f * density.density * expand },
+                    .graphicsLayer { alpha = ((1f - expand) * chromeAlpha()).coerceIn(0f, 1f); translationY = 40f * density.density * expand },
                 contentAlignment = Alignment.TopCenter,
             ) { if (expand < 0.99f) Filmstrip(pager, list) }
 
@@ -279,7 +333,8 @@ fun MediaPreviewScreen(
                 current, busy,
                 onShare = { open(true) }, onSave = { saveFile(current) }, onOpen = { open(false) },
                 onSource = { runAction { onSource((gallery.find(conversation, activeId) ?: error("source_unavailable")).source) } },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = chrome.bottom(16.dp)),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = chrome.bottom(16.dp))
+                    .graphicsLayer { alpha = chromeAlpha().coerceIn(0f, 1f) },
             )
         }
     }
@@ -424,7 +479,8 @@ private fun Filmstrip(pager: PagerState, list: List<GalleryItem>) {
 @Composable
 private fun rememberMediaBitmap(item: GalleryItem, maxSide: Int): ImageBitmap? {
     val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, item.id, item.uri, maxSide) {
+    val bitmap by produceState(app.chatra.ui.common.ImageCache.get(item.uri, maxSide), item.id, item.uri, maxSide) {
+        if (value != null) return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching {
                 ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, Uri.parse(item.uri))) { decoder, info, _ ->
@@ -432,7 +488,7 @@ private fun rememberMediaBitmap(item: GalleryItem, maxSide: Int): ImageBitmap? {
                     decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 }.asImageBitmap()
-            }.getOrNull()
+            }.getOrNull()?.also { app.chatra.ui.common.ImageCache.put(item.uri, maxSide, it) }
         }
     }
     return bitmap

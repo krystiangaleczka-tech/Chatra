@@ -75,6 +75,10 @@ object ChatraIcons {
     /** Podgląd zdjęć (3.12.2026): udostępnij jak w iOS, zapisz na telefonie, otwórz w innej aplikacji. */
     val Share = icon(p("M12 3.5v11M8 7.5l4-4 4 4"), p("M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5H16"))
     val Download = icon(p("M12 4v11M7.5 10.5L12 15l4.5-4.5"), p("M5 19.5h14"))
+    /** Zakładki „Wspólne media”: film, link, dokument. */
+    val Video = icon(r(3.5f, 5.5f, 17f, 13f, 2.5f), p("M10 9.2v5.6l4.6-2.8z"))
+    val Link = icon(p("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"), p("M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"))
+    val Document = icon(p("M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"), p("M14 3.5V8h4M9 12.5h6M9 16h6"))
     val External = icon(p("M14 4.5h5.5V10M19.5 4.5L11 13"), p("M17 13.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H11"))
 
     val all: Map<String, ChatraIcon> = mapOf(

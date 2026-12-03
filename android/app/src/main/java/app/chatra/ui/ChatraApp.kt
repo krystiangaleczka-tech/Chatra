@@ -78,6 +78,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -387,6 +388,12 @@ private fun AnimatedContentTransitionScope<ScreenKey>.screenTransition(reference
     val fade = tween<Float>(360, easing = PushEasing)
     return when {
         from.tab != to.tab -> fadeIn(tween(220, delayMillis = 40)) togetherWith fadeOut(tween(160))
+        // Podgląd zdjęć jest jak okno modalne: otwiera się powiększeniem z przenikaniem, a po zamknięciu
+        // (także gestem w dół, gdy zdjęcie już odjechało) poprzedni ekran tylko się pojawia, bez wjazdu z boku.
+        to.route is Route.MediaPreview && to.depth > from.depth ->
+            (fadeIn(tween(220)) + scaleIn(tween(260, easing = PushEasing), initialScale = 0.94f)) togetherWith fadeOut(tween(200))
+        from.route is Route.MediaPreview && to.depth < from.depth ->
+            (fadeIn(tween(180)) togetherWith fadeOut(tween(140))).apply { targetContentZIndex = -1f }
         to.depth > from.depth -> slideInHorizontally(slide) { it } togetherWith (slideOutHorizontally(slide) { -it / 4 } + fadeOut(fade, targetAlpha = 0.55f))
         to.depth < from.depth -> ((slideInHorizontally(slide) { -it / 4 } + fadeIn(fade, initialAlpha = 0.55f)) togetherWith slideOutHorizontally(slide) { it })
             .apply { targetContentZIndex = -1f }

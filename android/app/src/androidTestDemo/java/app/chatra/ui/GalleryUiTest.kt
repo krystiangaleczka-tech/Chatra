@@ -23,6 +23,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.click
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeFalse
 import org.junit.Rule
@@ -36,9 +37,12 @@ class GalleryUiTest {
             compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()
             compose.onNodeWithText("Wspólne media").performScrollTo().performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Zdjęcia · 4").fetchSemanticsNodes().size == 1 }
-            compose.onNodeWithText("Zdjęcie 1").performClick()
+            compose.onNodeWithContentDescription("Zdjęcie 1").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("1 z 4").fetchSemanticsNodes().size == 1 }
-            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).performTouchInput { swipeDown() }
+            // Skos: przesunięcie w bok z jednoczesnym ściągnięciem w dół zamyka podgląd (gest „żywy” w obu osiach).
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).performTouchInput {
+                swipe(center, androidx.compose.ui.geometry.Offset(center.x - width * 0.25f, center.y + height * 0.45f), durationMillis = 300)
+            }
             compose.waitUntil(5_000) { compose.onAllNodesWithText("1 z 4").fetchSemanticsNodes().isEmpty() }
             compose.onNodeWithText("Zdjęcia · 4").assertExists()
         }
@@ -49,7 +53,7 @@ class GalleryUiTest {
             compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()
             compose.onNodeWithText("Wspólne media").performScrollTo().performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Zdjęcia · 4").fetchSemanticsNodes().size == 1 }
-            compose.onNodeWithText("Zdjęcie 1").performClick()
+            compose.onNodeWithContentDescription("Zdjęcie 1").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("1 z 4").fetchSemanticsNodes().size == 1 }
             // Karuzela: przesunięcie w lewo pokazuje następne zdjęcie tej rozmowy.
             compose.onNodeWithContentDescription("Zdjęcie 1 z 4").performTouchInput { swipeLeft() }
@@ -63,6 +67,11 @@ class GalleryUiTest {
             carousel.performTouchInput { swipeUp() }
             compose.waitUntil(5_000) { carousel.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Powiększone" }
             carousel.performTouchInput { swipeDown() }
+            compose.waitUntil(5_000) { carousel.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Karuzela" }
+            // Dotknięcie zdjęcia też powiększa, kolejne dotknięcie zmniejsza.
+            carousel.performTouchInput { click(center) }
+            compose.waitUntil(5_000) { carousel.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Powiększone" }
+            carousel.performTouchInput { click(center) }
             compose.waitUntil(5_000) { carousel.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Karuzela" }
             compose.onNodeWithContentDescription("Pokaż w rozmowie").performClick()
             compose.onNodeWithContentDescription("Wiadomość SMS do Ola Nowak").assertExists()

@@ -25,8 +25,9 @@ fun ProviderThumbnail(attachment: AttachmentSummary, height: Dp = 140.dp, showLa
     val context = LocalContext.current
     val container = LocalContainer.current
     var complete by remember(attachment.id, attachment.contentUri) { mutableStateOf(false) }
-    val bitmap by produceState<ImageBitmap?>(null, attachment.contentUri) {
+    val bitmap by produceState(attachment.contentUri?.let { ImageCache.get(it, 384) }, attachment.contentUri) {
         val uri = attachment.contentUri ?: run { complete = true; return@produceState }
+        if (value != null) { complete = true; return@produceState }
         if (!attachment.mimeType.startsWith("image/")) { complete = true; return@produceState }
         value = withContext(Dispatchers.IO) {
             if (!container.isDemo && !container.smsRole.isHeld()) return@withContext null
@@ -34,7 +35,7 @@ fun ProviderThumbnail(attachment: AttachmentSummary, height: Dp = 140.dp, showLa
                 val scale = minOf(1f, 384f / maxOf(info.size.width, info.size.height))
                 decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }.asImageBitmap() }.getOrNull()
+            }.asImageBitmap() }.getOrNull()?.also { ImageCache.put(uri, 384, it) }
         }
         complete = true
     }
