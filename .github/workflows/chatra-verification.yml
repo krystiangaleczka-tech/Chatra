@@ -76,6 +76,9 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
+        with:
+          # Domyślny pakiet „tools” zniknął z repozytorium SDK; platformę i build-tools instaluje krok niżej.
+          packages: "platform-tools"
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify device and APK harnesses
         run: |
