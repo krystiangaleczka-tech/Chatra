@@ -72,6 +72,10 @@ object ChatraIcons {
     val Question = icon(c(12f, 12f, 8.5f), p("M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.5M12 16.5v.3"))
     val Blocked = icon(c(12f, 12f, 8.5f), p("M6 6l12 12"))
     val Lock = icon(r(5f, 10.5f, 14f, 10f, 2f), p("M8 10.5V8a4 4 0 0 1 8 0v2.5"))
+    /** Podgląd zdjęć (3.12.2026): udostępnij jak w iOS, zapisz na telefonie, otwórz w innej aplikacji. */
+    val Share = icon(p("M12 3.5v11M8 7.5l4-4 4 4"), p("M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5H16"))
+    val Download = icon(p("M12 4v11M7.5 10.5L12 15l4.5-4.5"), p("M5 19.5h14"))
+    val External = icon(p("M14 4.5h5.5V10M19.5 4.5L11 13"), p("M17 13.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H11"))
 
     val all: Map<String, ChatraIcon> = mapOf(
         "Chat" to Chat, "Check" to Check, "Minus" to Minus, "More" to More, "Search" to Search, "Pin" to Pin,

@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,10 +52,6 @@ import app.chatra.core.model.*
 import app.chatra.local.GalleryFiles
 import app.chatra.ui.ChatraScreen
 import app.chatra.ui.LocalChrome
-import app.chatra.ui.common.LocalPopover
-import app.chatra.ui.common.PopoverItem
-import app.chatra.ui.common.TextAction
-import app.chatra.ui.common.popoverAnchor
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -66,20 +62,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Trzy warianty podglądu do wyboru przez właściciela (3.12.2026). Wszystkie przewijają zdjęcia i filmy
- * całej rozmowy w kolejności chronologicznej: starsze w lewo, nowsze w prawo.
+ * Podgląd zdjęć i filmów rozmowy (wybór właściciela 3.12.2026): karuzela „Pokaz” z dwoma sąsiednimi
+ * zdjęciami odwróconymi w głąb, pod nią wyśrodkowany pasek miniatur. Przesunięcie w górę powiększa
+ * bieżące zdjęcie do 90% szerokości ekranu, w dół wraca do karuzeli, kolejne w dół zamyka podgląd.
+ * Kolejność chronologiczna: starsze w lewo, nowsze w prawo.
  */
-enum class PreviewStyle(val label: String, val description: String) {
-    Cards("Karty", "Wybrane zdjęcie na środku, sąsiednie mniejsze i oszronione po bokach"),
-    Cover("Pokaz", "Sąsiednie zdjęcia odwrócone w głąb, jak Cover Flow"),
-    Strip("Taśma", "Zdjęcie na całą szerokość i oszroniony pasek miniatur"),
-}
-
-private const val PreferenceFile = "chatra-preview"
 private const val MaxMediaPages = 25
-
-private fun storedStyle(context: Context): PreviewStyle =
-    runCatching { PreviewStyle.valueOf(context.getSharedPreferences(PreferenceFile, Context.MODE_PRIVATE).getString("style", null)!!) }.getOrDefault(PreviewStyle.Cards)
+private val CarouselPadding = 72.dp
+private val StripHeight = 64.dp
+private val BarHeight = 56.dp
 
 @Composable
 fun MediaPreviewScreen(
@@ -93,16 +84,14 @@ fun MediaPreviewScreen(
     val context = LocalContext.current
     val chrome = LocalChrome.current
     val scope = rememberCoroutineScope()
-    val popover = LocalPopover.current
     val files = remember(gallery, context) { GalleryFiles(context, gallery) }
-    var style by remember { mutableStateOf(storedStyle(context)) }
     var selectedId by rememberSaveable(id.value) { mutableStateOf(id.value) }
     var items by remember(id) { mutableStateOf<List<GalleryItem>?>(null) }
     var busy by remember(id) { mutableStateOf(false) }
     var error by remember(id) { mutableStateOf<String?>(null) }
     var saveUri by rememberSaveable(id.value) { mutableStateOf<String?>(null) }
     var saveSource by rememberSaveable(id.value) { mutableStateOf<String?>(null) }
-    var styleAnchor by remember { mutableStateOf(Rect.Zero) }
+    var expanded by rememberSaveable(id.value) { mutableStateOf(false) }
 
     LaunchedEffect(gallery, conversation, id, access) {
         combine(gallery.changes, access) { _, allowed -> allowed }.collectLatest { allowed ->
@@ -197,137 +186,177 @@ fun MediaPreviewScreen(
     }
     val list = items
     ChatraScreen(app.chatra.core.designsystem.background.Backgrounds.Conversation) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF0B0D14)).semantics { paneTitle = "Podgląd załącznika" }) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A2033), Color(0xFF070910)))).semantics { paneTitle = "Podgląd załącznika" }) {
             if (list == null || list.isEmpty()) {
                 BasicText(if (list == null) "Wczytywanie…" else "Element jest niedostępny. Sprawdź dostęp do wiadomości lub wróć do galerii.",
                     Modifier.align(Alignment.Center).padding(24.dp), style = chatraText(16f, color = Color.White))
-            } else {
-                val start = list.indexOfFirst { it.id.value == selectedId }.coerceAtLeast(0)
-                val pager = rememberPagerState(initialPage = start) { list.size }
-                LaunchedEffect(pager, list) {
-                    snapshotFlow { pager.settledPage }.collect { page -> list.getOrNull(page)?.let { selectedId = it.id.value } }
-                }
-                val current = list.getOrElse(pager.currentPage) { list.first() }
-                Backdrop(style, current)
-                Carousel(style, pager, list, chrome.top(64.dp), chrome.bottom(if (style == PreviewStyle.Strip) 168.dp else 104.dp)) { error = it }
+                return@BoxWithConstraints
+            }
+            val start = list.indexOfFirst { it.id.value == selectedId }.coerceAtLeast(0)
+            val pager = rememberPagerState(initialPage = start) { list.size }
+            LaunchedEffect(pager, list) {
+                snapshotFlow { pager.settledPage }.collect { page -> list.getOrNull(page)?.let { selectedId = it.id.value } }
+            }
+            val current = list.getOrElse(pager.currentPage) { list.first() }
+            val density = androidx.compose.ui.platform.LocalDensity.current
 
-                // Górny pasek: powrót, licznik i przełącznik wariantu (dymek z przycisku).
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = chrome.top(10.dp)), verticalAlignment = Alignment.CenterVertically) {
-                    GlassCircleButton(ChatraIcons.ChevronLeft, "Wróć", onBack, size = 48.dp)
-                    Spacer(Modifier.weight(1f))
-                    GlassSurface(GlassStyles.DayChip, RoundedCornerShape(18.dp)) {
-                        BasicText("${pager.currentPage + 1} z ${list.size}", Modifier.padding(horizontal = 14.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                            style = chatraText(15f, 600))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.popoverAnchor { styleAnchor = it }) {
-                        GlassSurface(GlassStyles.Control, RoundedCornerShape(24.dp),
-                            Modifier.heightIn(min = 48.dp).semantics { role = Role.Button; contentDescription = "Wariant podglądu: ${style.label}, zmień" }
-                                .pressable({
-                                    popover.show(styleAnchor, PreviewStyle.entries.map { option ->
-                                        PopoverItem((if (option == style) "✓ " else "") + option.label + " — " + option.description) {
-                                            style = option
-                                            context.getSharedPreferences(PreferenceFile, Context.MODE_PRIVATE).edit().putString("style", option.name).apply()
-                                        }
-                                    }, title = "Wariant podglądu")
-                                })) {
-                            BasicText("${style.label} ▾", Modifier.padding(horizontal = 16.dp, vertical = 13.dp), style = chatraText(15f, 600))
-                        }
-                    }
-                }
+            // Układ pionowy: nagłówek, karuzela, pasek miniatur ok. 30% poniżej środka ekranu, przyciski na dole.
+            val barTop = maxHeight - chrome.bottom(16.dp) - BarHeight
+            val stripTop = minOf(maxHeight * 0.78f, barTop - StripHeight - 14.dp)
+            val carouselTop = chrome.top(72.dp)
+            val carouselBottom = if (list.size > 1) stripTop - 12.dp else barTop - 12.dp
+            val carouselHeight = (carouselBottom - carouselTop).coerceAtLeast(120.dp)
+            val pageWidth = maxWidth - CarouselPadding * 2
+            // Powiększenie: zdjęcie na 90% szerokości ekranu, ale nie wyżej niż obszar nad przyciskami.
+            val expandScale = minOf(maxWidth * 0.9f / pageWidth, (barTop - chrome.top(72.dp)) / carouselHeight).coerceAtLeast(1f)
+            val centerShift = with(density) { ((chrome.top(72.dp) + barTop) / 2 - (carouselTop + carouselHeight / 2)).toPx() }
+            val expand by androidx.compose.animation.core.animateFloatAsState(if (expanded) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 380f), label = "expand")
 
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = chrome.bottom(16.dp)), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    error?.let {
-                        GlassSurface(GlassStyles.Card, RoundedCornerShape(16.dp), Modifier.align(Alignment.CenterHorizontally)) {
-                            BasicText(it, Modifier.padding(horizontal = 14.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = chatraText(14f))
-                        }
-                    }
-                    if (style == PreviewStyle.Strip && list.size > 1) Filmstrip(pager, list)
-                    val available = current.availability == GalleryAvailability.Available
-                    GlassSurface(GlassStyles.Dock, RoundedCornerShape(28.dp), Modifier.fillMaxWidth(), shadows = listOf(Shadows.Card)) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            TextAction("Udostępnij", { open(true) }, Modifier.heightIn(min = 48.dp), enabled = !busy && available)
-                            if (!current.isLink) TextAction("Zapisz", { saveFile(current) }, Modifier.heightIn(min = 48.dp), enabled = !busy && available)
-                            TextAction("Otwórz", { open(false) }, Modifier.heightIn(min = 48.dp), enabled = !busy && available)
-                            TextAction("W rozmowie", {
-                                runAction { onSource((gallery.find(conversation, activeId) ?: error("source_unavailable")).source) }
-                            }, Modifier.heightIn(min = 48.dp), enabled = !busy)
-                        }
+            // Gest pionowy: w górę powiększa, w dół wraca z powiększenia, a z karuzeli zamyka podgląd.
+            val drag = remember { androidx.compose.animation.core.Animatable(0f) }
+            val threshold = with(density) { 90.dp.toPx() }
+            val exitScope = rememberCoroutineScope()
+            fun settle(velocity: Float) {
+                val distance = drag.value
+                exitScope.launch {
+                    when {
+                        distance < -threshold || velocity < -1400f -> { expanded = true; drag.animateTo(0f) }
+                        (distance > threshold || velocity > 1400f) && expanded -> { expanded = false; drag.animateTo(0f) }
+                        distance > threshold || velocity > 1400f -> onBack()
+                        else -> drag.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f))
                     }
                 }
             }
+            val dismissProgress = { (drag.value / (threshold * 3)).coerceIn(0f, 1f) * (1f - expand) }
+
+            Carousel(
+                pager, list, carouselTop, maxHeight - carouselBottom, expanded,
+                pageTransform = { page ->
+                    val isCurrent = page == pager.currentPage
+                    val scale = lerp(1f, expandScale, expand)
+                    if (isCurrent) {
+                        scaleX *= scale * (1f - dismissProgress() * 0.25f); scaleY *= scale * (1f - dismissProgress() * 0.25f)
+                        translationY += centerShift * expand + drag.value * (if (expanded) 0.35f else 0.6f)
+                    } else alpha *= 1f - expand
+                },
+                modifier = Modifier
+                    .draggable(
+                        orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+                        state = androidx.compose.foundation.gestures.rememberDraggableState { delta -> exitScope.launch { drag.snapTo(drag.value + delta) } },
+                        onDragStopped = { velocity -> settle(velocity) },
+                    )
+                    .semantics {
+                        stateDescription = if (expanded) "Powiększone" else "Karuzela"
+                        customActions = listOf(
+                            if (expanded) CustomAccessibilityAction("Zmniejsz zdjęcie") { expanded = false; true }
+                            else CustomAccessibilityAction("Powiększ zdjęcie") { expanded = true; true },
+                            CustomAccessibilityAction("Zamknij podgląd") { onBack(); true },
+                        )
+                    },
+            ) { error = it }
+
+            // Nagłówek: powrót po lewej, licznik dokładnie na środku ekranu.
+            Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = chrome.top(10.dp)).height(48.dp)) {
+                GlassCircleButton(ChatraIcons.ChevronLeft, "Wróć", onBack, size = 48.dp, modifier = Modifier.align(Alignment.CenterStart))
+                GlassSurface(GlassStyles.DayChip, RoundedCornerShape(18.dp), Modifier.align(Alignment.Center)) {
+                    BasicText("${pager.currentPage + 1} z ${list.size}", Modifier.padding(horizontal = 14.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        style = chatraText(15f, 600))
+                }
+            }
+
+            if (list.size > 1) Box(
+                Modifier.fillMaxWidth().padding(top = stripTop).height(StripHeight).padding(horizontal = 12.dp)
+                    .graphicsLayer { alpha = 1f - expand; translationY = 40f * density.density * expand },
+                contentAlignment = Alignment.TopCenter,
+            ) { if (expand < 0.99f) Filmstrip(pager, list) }
+
+            error?.let {
+                GlassSurface(GlassStyles.Card, RoundedCornerShape(16.dp), Modifier.align(Alignment.BottomCenter).padding(bottom = maxHeight - barTop + 10.dp)) {
+                    BasicText(it, Modifier.padding(horizontal = 14.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = chatraText(14f))
+                }
+            }
+            ActionBar(
+                current, busy,
+                onShare = { open(true) }, onSave = { saveFile(current) }, onOpen = { open(false) },
+                onSource = { runAction { onSource((gallery.find(conversation, activeId) ?: error("source_unavailable")).source) } },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = chrome.bottom(16.dp)),
+            )
         }
     }
 }
 
-/** Tło: w „Kartach” rozmyte, przyciemnione bieżące zdjęcie; w „Pokazie” granatowy gradient; w „Taśmie” czerń. */
+/**
+ * Przyciski osobno jak w iOS: udostępnianie w kółku po lewej, „Zapisz” i „Otwórz” w jednej kapsule
+ * pośrodku, przejście do rozmowy w kółku po prawej. Każdy element ma własne szkło.
+ */
 @Composable
-private fun Backdrop(style: PreviewStyle, current: GalleryItem) {
-    when (style) {
-        PreviewStyle.Cards -> Box(Modifier.fillMaxSize()) {
-            if (current.mime.startsWith("image/") && current.availability == GalleryAvailability.Available) {
-                val bitmap = rememberMediaBitmap(current, 160)
-                bitmap?.let {
-                    Image(it, null, Modifier.fillMaxSize().graphicsLayer { renderEffect = BlurEffect(90f, 90f, TileMode.Clamp); scaleX = 1.3f; scaleY = 1.3f }, contentScale = ContentScale.Crop)
+private fun ActionBar(current: GalleryItem, busy: Boolean, onShare: () -> Unit, onSave: () -> Unit, onOpen: () -> Unit, onSource: () -> Unit, modifier: Modifier) {
+    val available = current.availability == GalleryAvailability.Available && !busy
+    Row(modifier.fillMaxWidth().height(BarHeight), verticalAlignment = Alignment.CenterVertically) {
+        GlassCircleButton(ChatraIcons.Share, if (current.isLink) "Udostępnij link" else "Udostępnij", { if (available) onShare() }, size = BarHeight)
+        Spacer(Modifier.weight(1f))
+        GlassSurface(GlassStyles.Control, RoundedCornerShape(BarHeight / 2), Modifier.height(BarHeight), shadows = listOf(Shadows.Control)) {
+            Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+                if (!current.isLink) {
+                    CapsuleAction(ChatraIcons.Download, "Zapisz", available, onSave)
+                    Box(Modifier.width(0.5.dp).height(26.dp).background(app.chatra.core.designsystem.theme.ChatraColors.Ink07))
                 }
+                CapsuleAction(ChatraIcons.External, if (current.isLink) "Otwórz link" else "Otwórz", available, onOpen)
             }
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
         }
-        PreviewStyle.Cover -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1A2033), Color(0xFF070910)))))
-        PreviewStyle.Strip -> Box(Modifier.fillMaxSize().background(Color.Black))
+        Spacer(Modifier.weight(1f))
+        GlassCircleButton(ChatraIcons.Chat, "Pokaż w rozmowie", { if (!busy) onSource() }, size = BarHeight)
     }
 }
 
 @Composable
-private fun Carousel(style: PreviewStyle, pager: PagerState, list: List<GalleryItem>, top: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp, onError: (String) -> Unit) {
-    val padding = when (style) { PreviewStyle.Cards -> 62.dp; PreviewStyle.Cover -> 72.dp; PreviewStyle.Strip -> 14.dp }
-    val spacing = when (style) { PreviewStyle.Cards -> 14.dp; PreviewStyle.Cover -> 0.dp; PreviewStyle.Strip -> 8.dp }
+private fun CapsuleAction(icon: app.chatra.core.designsystem.icon.ChatraIcon, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val tint = if (enabled) app.chatra.core.designsystem.theme.ChatraColors.TextPrimary else app.chatra.core.designsystem.theme.ChatraColors.TextSecondary.copy(alpha = 0.5f)
+    Row(Modifier.fillMaxHeight().semantics(mergeDescendants = true) { role = Role.Button; if (!enabled) disabled() }.pressable(onClick, enabled).padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        app.chatra.core.designsystem.icon.Icon(icon, 20.dp, tint, 2f)
+        BasicText(label, style = chatraText(15f, 600, color = tint))
+    }
+}
+
+/** Cover Flow: bieżące zdjęcie płasko na środku, po jednym sąsiednim z każdej strony odwróconym w głąb. */
+@Composable
+private fun Carousel(
+    pager: PagerState, list: List<GalleryItem>, top: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp, expanded: Boolean,
+    pageTransform: androidx.compose.ui.graphics.GraphicsLayerScope.(Int) -> Unit, modifier: Modifier, onError: (String) -> Unit,
+) {
     HorizontalPager(
-        pager, Modifier.fillMaxSize().padding(top = top, bottom = bottom),
-        contentPadding = PaddingValues(horizontal = padding), pageSpacing = spacing, beyondViewportPageCount = 1, key = { list[it].id.value },
+        pager, modifier.fillMaxSize().padding(top = top, bottom = bottom),
+        contentPadding = PaddingValues(horizontal = CarouselPadding), beyondViewportPageCount = 1, userScrollEnabled = !expanded,
+        key = { list[it].id.value },
     ) { page ->
         val item = list[page]
-        val distance = { (pager.currentPage - page + pager.currentPageOffsetFraction) }
         Box(
             Modifier.fillMaxSize()
                 .zIndex(-(pager.currentPage - page).absoluteValue.toFloat())
                 .graphicsLayer {
-                    val signed = distance()
+                    val signed = pager.currentPage - page + pager.currentPageOffsetFraction
                     val offset = signed.absoluteValue.coerceIn(0f, 1f)
-                    when (style) {
-                        PreviewStyle.Cards -> {
-                            val scale = lerp(1f, 0.88f, offset)
-                            scaleX = scale; scaleY = scale
-                            alpha = lerp(1f, 0.62f, offset)
-                            renderEffect = if (offset > 0.02f) BlurEffect(10f * density * offset, 10f * density * offset, TileMode.Decal) else null
-                        }
-                        PreviewStyle.Cover -> {
-                            val scale = lerp(1f, 0.8f, offset)
-                            scaleX = scale; scaleY = scale
-                            rotationY = 42f * signed.coerceIn(-1f, 1f)
-                            cameraDistance = 14f * density
-                            translationX = size.width * 0.22f * signed.coerceIn(-1f, 1f)
-                            alpha = lerp(1f, 0.72f, offset)
-                            renderEffect = if (offset > 0.02f) BlurEffect(8f * density * offset, 8f * density * offset, TileMode.Decal) else null
-                        }
-                        PreviewStyle.Strip -> {
-                            alpha = lerp(1f, 0.45f, offset)
-                            renderEffect = if (offset > 0.02f) BlurEffect(12f * density * offset, 12f * density * offset, TileMode.Decal) else null
-                        }
-                    }
+                    val scale = lerp(1f, 0.8f, offset)
+                    scaleX = scale; scaleY = scale
+                    rotationY = 42f * signed.coerceIn(-1f, 1f)
+                    cameraDistance = 14f * density
+                    translationX = size.width * 0.22f * signed.coerceIn(-1f, 1f)
+                    alpha = lerp(1f, 0.72f, offset)
+                    renderEffect = if (offset > 0.02f) BlurEffect(8f * density * offset, 8f * density * offset, TileMode.Decal) else null
+                    pageTransform(page)
                 }
                 .semantics { contentDescription = "${if (item.mime.startsWith("video/")) "Film" else "Zdjęcie"} ${page + 1} z ${list.size}" },
             contentAlignment = Alignment.Center,
         ) {
-            Page(style, item, isCurrent = page == pager.currentPage, onError = onError)
+            Page(item, isCurrent = page == pager.currentPage, onError = onError)
         }
     }
 }
 
 @Composable
-private fun Page(style: PreviewStyle, item: GalleryItem, isCurrent: Boolean, onError: (String) -> Unit) {
-    val radius = when (style) { PreviewStyle.Cards -> 28.dp; PreviewStyle.Cover -> 18.dp; PreviewStyle.Strip -> 6.dp }
-    val shape = RoundedCornerShape(radius)
+private fun Page(item: GalleryItem, isCurrent: Boolean, onError: (String) -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
     when {
         item.availability != GalleryAvailability.Available -> GlassSurface(GlassStyles.Card, shape, Modifier.fillMaxWidth().aspectRatio(0.8f)) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { BasicText(item.availability.label(), style = chatraText(16f, 600)) }
@@ -354,27 +383,31 @@ private fun Page(style: PreviewStyle, item: GalleryItem, isCurrent: Boolean, onE
             } else {
                 val ratio = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
                 Image(bitmap, item.label,
-                    Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 0.75f)
-                        .then(if (style == PreviewStyle.Strip) Modifier else Modifier.shadow(if (style == PreviewStyle.Cards) 24.dp else 12.dp, shape, clip = false))
-                        .clip(shape),
+                    Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 0.75f).shadow(12.dp, shape, clip = false).clip(shape),
                     contentScale = ContentScale.Fit)
             }
         }
     }
 }
 
-/** Pasek miniatur wariantu „Taśma”: zaznaczona ma obrys akcentu, dotknięcie przewija karuzelę. */
+/** Wyśrodkowany pasek miniatur: szerokość według liczby zdjęć, bieżąca miniatura na środku paska. */
 @Composable
 private fun Filmstrip(pager: PagerState, list: List<GalleryItem>) {
     val scope = rememberCoroutineScope()
     val strip = rememberLazyListState()
-    LaunchedEffect(pager.currentPage) { strip.animateScrollToItem((pager.currentPage - 3).coerceAtLeast(0)) }
-    GlassSurface(GlassStyles.Dock, RoundedCornerShape(22.dp), Modifier.fillMaxWidth()) {
-        LazyRow(state = strip, contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(pager.currentPage) {
+        val viewport = strip.layoutInfo.viewportSize.width
+        val item = with(density) { 52.dp.roundToPx() }
+        strip.animateScrollToItem(pager.currentPage, -(viewport / 2 - item / 2).coerceAtLeast(0))
+    }
+    GlassSurface(GlassStyles.Dock, RoundedCornerShape(22.dp), Modifier.height(StripHeight)) {
+        LazyRow(Modifier.fillMaxHeight(), state = strip, contentPadding = PaddingValues(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(list, key = { _, item -> item.id.value }) { index, item ->
                 val selected = index == pager.currentPage
-                Box(Modifier.size(if (selected) 52.dp else 46.dp).clip(RoundedCornerShape(10.dp))
+                Box(Modifier.size(if (selected) 50.dp else 42.dp).clip(RoundedCornerShape(10.dp))
                     .then(if (selected) Modifier.border(2.dp, app.chatra.core.designsystem.theme.ChatraColors.Accent, RoundedCornerShape(10.dp)) else Modifier)
+                    .graphicsLayer { alpha = if (selected) 1f else 0.7f }
                     .semantics { role = Role.Button; contentDescription = "Pokaż ${index + 1} z ${list.size}" }
                     .pressable({ scope.launch { pager.animateScrollToPage(index) } })) {
                     if (item.mime.startsWith("image/") && item.availability == GalleryAvailability.Available) {

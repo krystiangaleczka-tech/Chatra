@@ -61,8 +61,8 @@ Po decyzji właściciela backend przeniesiono na Workers i Durable Objects z SQL
 
 - **Wyszukiwanie osób.** Nad wiadomościami jest sekcja „Osoby i rozmowy”. Dopasowuje nazwy rozmów, uczestników, kontakty i numery po początkach słów, bez polskich znaków i wielkości liter (`matchPeople`, `PeopleSearchTest`). Kontakt bez rozmowy otwiera nowy wątek. „Anuluj” i Wstecz czyszczą zapytanie, więc wcześniejszy tekst nie dokleja się do nowego.
 - **Po wysłaniu lista zjeżdża do najnowszej wiadomości.** Przy przychodzącej robi to tylko wtedy, gdy użytkownik jest na dole.
-- **Podgląd zdjęć jako karuzela w trzech wariantach** do wyboru w prawym górnym rogu: Karty (sąsiednie oszronione po bokach), Pokaz (Cover Flow) i Taśma (pełna szerokość i pasek miniatur). Karuzela obejmuje zdjęcia i filmy całej rozmowy, chronologicznie. Pasek stanu jest jasny na ciemnym tle. Zapisywanie, udostępnianie i kontrola źródła działają jak wcześniej.
-- Na A15 (Android 16) przeszło 11/11 testów UI po tych zmianach, w tym test karuzeli. [Log](CH066_CH072_Android/a15-ui-polish-instrumentation.log)
+- **Podgląd zdjęć (wybór właściciela: „Pokaz”).** Karuzela w stylu Cover Flow pokazuje bieżące zdjęcie na środku i po jednym sąsiednim z każdej strony, odwróconym w głąb. Pod zdjęciem, ok. 30% poniżej środka ekranu, jest wyśrodkowany pasek miniatur, a bieżąca miniatura trafia na jego środek. Przesunięcie w górę powiększa zdjęcie do 90% szerokości ekranu i chowa sąsiednie zdjęcia i pasek. Przesunięcie w dół wraca do karuzeli, a kolejne zamyka podgląd. TalkBack ma te same akcje. Licznik „2 z 4” jest na środku. Przyciski są osobno, jak w iOS: udostępnianie w kółku, „Zapisz | Otwórz” w kapsule, przejście do rozmowy w kółku. Karuzela obejmuje zdjęcia i filmy całej rozmowy, chronologicznie. Zapisywanie, udostępnianie i kontrola źródła działają jak wcześniej.
+- Na A15 (Android 16) przeszło 12/12 testów UI, w tym przesunięcie karuzeli, powiększenie, powrót i zamknięcie gestem. [Log](CH066_CH072_Android/a15-preview-instrumentation.log)
 
 Czcionka pozostaje do decyzji na później.
 

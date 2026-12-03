@@ -19,6 +19,10 @@ import app.chatra.ui.conversation.AttachmentCollage
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeFalse
 import org.junit.Rule
@@ -26,6 +30,19 @@ import org.junit.Test
 
 class GalleryUiTest {
     @get:Rule val compose = createEmptyComposeRule()
+
+    @Test fun swipeDownFromCarouselClosesPreview() {
+        withActivity {
+            compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()
+            compose.onNodeWithText("Wspólne media").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Zdjęcia · 4").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithText("Zdjęcie 1").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("1 z 4").fetchSemanticsNodes().size == 1 }
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).performTouchInput { swipeDown() }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("1 z 4").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithText("Zdjęcia · 4").assertExists()
+        }
+    }
 
     @Test fun galleryPreviewRotationAndSourceUseTheNormalConversationEntry() {
         withActivity { scenario ->
@@ -41,7 +58,13 @@ class GalleryUiTest {
             scenario.recreate()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("2 z 4").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithContentDescription("Zdjęcie 2 z 4").assertExists()
-            compose.onNodeWithText("W rozmowie").performClick()
+            // Przesunięcie w górę powiększa, w dół wraca do karuzeli, kolejne w dół zamyka podgląd.
+            val carousel = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
+            carousel.performTouchInput { swipeUp() }
+            compose.waitUntil(5_000) { carousel.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Powiększone" }
+            carousel.performTouchInput { swipeDown() }
+            compose.waitUntil(5_000) { carousel.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Karuzela" }
+            compose.onNodeWithContentDescription("Pokaż w rozmowie").performClick()
             compose.onNodeWithContentDescription("Wiadomość SMS do Ola Nowak").assertExists()
             compose.onNodeWithText("4 zdjęcia · oryginał").assertExists()
         }
