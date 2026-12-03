@@ -12,7 +12,8 @@ data class SearchState(val results: SearchResults = SearchResults(), val loading
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class SearchViewModel(private val saved: SavedStateHandle, private val repository: SearchRepository, initialQuery: String,
-    initialFilter: String?, initialConversation: ConversationId? = null, private val debounceMillis: Long = 200) : ViewModel() {
+    initialFilter: String?, initialConversation: ConversationId? = null, private val debounceMillis: Long = 200,
+    conversations: Flow<List<ConversationSummary>> = flowOf(emptyList()), contacts: Flow<List<Participant>> = flowOf(emptyList())) : ViewModel() {
     init {
         if (!saved.contains("query")) saved["query"] = initialQuery
         if (!saved.contains("filter")) saved["filter"] = if (initialFilter == "parcels") SearchFilter.Parcels.name else SearchFilter.All.name
@@ -45,6 +46,11 @@ class SearchViewModel(private val saved: SavedStateHandle, private val repositor
                 else next.copy(results = next.results.copy(hits = (previous.results.hits + next.results.hits).distinctBy { it.message.ref }, quick = previous.results.quick), loadingMore = false)
             }
         }.stateIn(viewModelScope, SharingStarted.Lazily, SearchState())
+
+    /** Osoby i rozmowy pasujące nazwą lub numerem; tylko w wyszukiwaniu globalnym, nie w jednej rozmowie. */
+    val people: StateFlow<List<PersonHit>> = combine(query.debounce(debounceMillis / 2), sender, conversations.catch { emit(emptyList()) }, contacts.catch { emit(emptyList()) }) { q, s, threads, people ->
+        if (s != null) emptyList() else matchPeople(q, threads, people)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun text(value: String) { saved["query"] = value.take(512) }
     fun filter(value: SearchFilter) { saved["filter"] = if (filter.value == value.name) SearchFilter.All.name else value.name }

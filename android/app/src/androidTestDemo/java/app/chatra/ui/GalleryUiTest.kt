@@ -16,6 +16,9 @@ import app.chatra.MainActivity
 import app.chatra.core.model.AttachmentId
 import app.chatra.core.model.AttachmentSummary
 import app.chatra.ui.conversation.AttachmentCollage
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.onNodeWithContentDescription
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeFalse
 import org.junit.Rule
@@ -30,14 +33,15 @@ class GalleryUiTest {
             compose.onNodeWithText("Wspólne media").performScrollTo().performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Zdjęcia · 4").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithText("Zdjęcie 1").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("1 / 4").fetchSemanticsNodes().size == 1 }
-            compose.onNodeWithText("Następny plik").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("2 / 4").fetchSemanticsNodes().size == 1 }
-            compose.onNodeWithText("Zdjęcie 2").assertExists()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("1 z 4").fetchSemanticsNodes().size == 1 }
+            // Karuzela: przesunięcie w lewo pokazuje następne zdjęcie tej rozmowy.
+            compose.onNodeWithContentDescription("Zdjęcie 1 z 4").performTouchInput { swipeLeft() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("2 z 4").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithContentDescription("Zdjęcie 2 z 4").assertExists()
             scenario.recreate()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("2 / 4").fetchSemanticsNodes().size == 1 }
-            compose.onNodeWithText("Zdjęcie 2").assertExists()
-            compose.onNodeWithText("Pokaż w rozmowie").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("2 z 4").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithContentDescription("Zdjęcie 2 z 4").assertExists()
+            compose.onNodeWithText("W rozmowie").performClick()
             compose.onNodeWithContentDescription("Wiadomość SMS do Ola Nowak").assertExists()
             compose.onNodeWithText("4 zdjęcia · oryginał").assertExists()
         }

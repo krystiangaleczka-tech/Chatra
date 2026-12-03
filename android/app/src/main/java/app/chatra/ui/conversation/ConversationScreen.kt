@@ -153,6 +153,16 @@ fun ConversationScreen(
         val rows = remember(state.messages, unreadKey, unreadCount) { buildRows(state.messages, unreadKey, unreadCount) }
         val reversedRows = remember(rows) { rows.asReversed() }
         val messagesByKey = remember(rows) { rows.filterIsInstance<Row.Bubble>().associate { it.key to it.message } }
+        // Po wysłaniu lista zjeżdża do najnowszej wiadomości; przy przychodzącej tylko wtedy, gdy użytkownik już jest na dole.
+        val newest = remember(reversedRows) { reversedRows.firstOrNull { it is Row.Bubble } as Row.Bubble? }
+        var lastNewest by rememberSaveable { mutableStateOf<String?>(null) }
+        LaunchedEffect(newest?.key) {
+            val current = newest ?: return@LaunchedEffect
+            val previous = lastNewest
+            lastNewest = current.key
+            if (previous == null || previous == current.key) return@LaunchedEffect
+            if (current.message.direction == Direction.Outgoing || list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0)
+        }
         var targetDismissed by rememberSaveable(target) { mutableStateOf(false) }
         val activeTarget = target.takeUnless { targetDismissed }
         var anchored by rememberSaveable(target) { mutableStateOf(false) }

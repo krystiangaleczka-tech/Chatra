@@ -291,8 +291,15 @@ private fun Screen(route: Route, navigator: Navigator, listStates: MutableMap<Ta
             ScheduledScreen(model, c.exactAlarms, list, { navigator.push(Route.Conversation(it)) }, dock)
         }
         is Route.Search -> {
-            val model = viewModel(key = "search-${route.conversation?.value.orEmpty()}") { SearchViewModel(createSavedStateHandle(), c.search, route.initialQuery, route.initialFilter, route.conversation) }
-            SearchScreen(model, { navigator.back() }) { navigator.push(Route.Conversation(it.conversationId, it.ref)) }
+            val model = viewModel(key = "search-${route.conversation?.value.orEmpty()}") {
+                SearchViewModel(createSavedStateHandle(), c.search, route.initialQuery, route.initialFilter, route.conversation,
+                    conversations = c.conversations.inbox(), contacts = c.contacts.suggestions())
+            }
+            SearchScreen(model, { navigator.back() }, { navigator.push(Route.Conversation(it.conversationId, it.ref)) }) { person ->
+                // Kontakt bez rozmowy: ta sama droga co „Nowa wiadomość” (istniejący albo nowy wątek dla numeru).
+                person.conversation?.let { navigator.push(Route.Conversation(it.id)) }
+                    ?: person.contact?.let { contact -> scope.launch { runCatching { c.conversations.conversationFor(listOf(contact.address)) }.onSuccess { navigator.push(Route.Conversation(it)) } } }
+            }
         }
         Route.Appearance -> AppearanceScreen(c.appearance, onPro = { navigator.push(Route.SettingsDetail(Route.SettingsDetail.Kind.Pro)) }) { navigator.back() }
         Route.Settings -> SettingsScreen({ action ->

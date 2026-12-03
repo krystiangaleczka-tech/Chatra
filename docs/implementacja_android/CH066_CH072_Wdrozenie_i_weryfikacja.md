@@ -59,6 +59,11 @@ Po decyzji właściciela backend przeniesiono na Workers i Durable Objects z SQL
 - **Spokojniejsze przewijanie.** Prędkość rzutu palcem ×0,8 we wszystkich listach i przewijanych ekranach.
 - **Testy na Androidzie 17.** Espresso 3.5 z Compose ui-test wywoływało usunięte w API 37 `InputManager.getInstance`. Po wymuszeniu Espresso 3.7.0 na S26 Ultra (Android 17) przeszło 11/11 testów UI. [Log](CH066_CH072_Android/s26-ui-polish-instrumentation.log)
 
+- **Wyszukiwanie osób.** Nad wiadomościami jest sekcja „Osoby i rozmowy”. Dopasowuje nazwy rozmów, uczestników, kontakty i numery po początkach słów, bez polskich znaków i wielkości liter (`matchPeople`, `PeopleSearchTest`). Kontakt bez rozmowy otwiera nowy wątek. „Anuluj” i Wstecz czyszczą zapytanie, więc wcześniejszy tekst nie dokleja się do nowego.
+- **Po wysłaniu lista zjeżdża do najnowszej wiadomości.** Przy przychodzącej robi to tylko wtedy, gdy użytkownik jest na dole.
+- **Podgląd zdjęć jako karuzela w trzech wariantach** do wyboru w prawym górnym rogu: Karty (sąsiednie oszronione po bokach), Pokaz (Cover Flow) i Taśma (pełna szerokość i pasek miniatur). Karuzela obejmuje zdjęcia i filmy całej rozmowy, chronologicznie. Pasek stanu jest jasny na ciemnym tle. Zapisywanie, udostępnianie i kontrola źródła działają jak wcześniej.
+- Na A15 (Android 16) przeszło 11/11 testów UI po tych zmianach, w tym test karuzeli. [Log](CH066_CH072_Android/a15-ui-polish-instrumentation.log)
+
 Czcionka pozostaje do decyzji na później.
 
 ## Weryfikacja

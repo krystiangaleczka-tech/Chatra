@@ -39,9 +39,10 @@ import app.chatra.ui.common.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchScreen(model: SearchViewModel, onCancel: () -> Unit, onResult: (Message) -> Unit) {
+fun SearchScreen(model: SearchViewModel, onCancel: () -> Unit, onResult: (Message) -> Unit, onPerson: (PersonHit) -> Unit = {}) {
     val state by model.state.collectAsStateWithLifecycle()
     val query by model.query.collectAsStateWithLifecycle()
+    val people by model.people.collectAsStateWithLifecycle()
     val filter by model.filter.collectAsStateWithLifecycle()
     val sender by model.sender.collectAsStateWithLifecycle()
     val since by model.since.collectAsStateWithLifecycle()
@@ -61,6 +62,10 @@ fun SearchScreen(model: SearchViewModel, onCancel: () -> Unit, onResult: (Messag
     // Pole trzyma tekst lokalnie i synchronicznie: wartość okrężnie przez StateFlow docierała z opóźnieniem,
     // więc przy szybkim pisaniu (zwłaszcza pod obciążeniem) klawiatura gubiła znaki.
     var typed by remember(model) { mutableStateOf(model.query.value) }
+    // „Anuluj” i systemowe Wstecz zamykają wyszukiwanie: następne otwarcie zaczyna od pustego pola.
+    // Powrót z wyniku do tej listy (stos nawigacji) zachowuje zapytanie, bo nie przechodzi przez tę akcję.
+    val cancel = { model.text(""); model.clearFilters(); onCancel() }
+    androidx.activity.compose.BackHandler { cancel() }
     val onText: (String) -> Unit = { value -> typed = value.take(512); model.text(value) }
     ChatraScreen(Backgrounds.Search) {
         LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), flingBehavior = app.chatra.ui.common.rememberChatraFling(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = chrome.top(54.dp), bottom = chrome.bottom(26.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -77,7 +82,7 @@ fun SearchScreen(model: SearchViewModel, onCancel: () -> Unit, onResult: (Messag
                             Box(Modifier.size(32.dp).clip(CircleShape).background(ChatraColors.ink(.1f)).semantics { contentDescription = "Wyczyść"; role = Role.Button }.pressable({ onText("") }), contentAlignment = Alignment.Center) { Icon(ChatraIcons.Close, 16.dp, ChatraColors.TextTertiary) }
                         }
                     }
-                    TextAction("Anuluj", onCancel)
+                    TextAction("Anuluj", cancel)
                 }
             }
             item {
@@ -97,8 +102,31 @@ fun SearchScreen(model: SearchViewModel, onCancel: () -> Unit, onResult: (Messag
                     }
                 }
             }
-            item { BasicText("„paczk” znajdzie też „paczkę” i „PACZKA” — polskie znaki i wielkość liter nie mają znaczenia. Szukamy tylko na tym telefonie.", Modifier.padding(horizontal = 4.dp), style = chatraText(13f, lineHeight = 18f, color = ChatraColors.TextSecondary)) }
-            if (state.loading || state.error || state.results.indexing || state.results.hits.isEmpty()) item {
+            item { BasicText(if (container.referenceFrame) "„paczk” znajdzie też „paczkę” i „PACZKA” — polskie znaki i wielkość liter nie mają znaczenia. Szukamy tylko na tym telefonie." else "Szukamy w wiadomościach, nazwach rozmów, kontaktach i numerach. Polskie znaki i wielkość liter nie mają znaczenia. Tylko na tym telefonie.", Modifier.padding(horizontal = 4.dp), style = chatraText(13f, lineHeight = 18f, color = ChatraColors.TextSecondary)) }
+            if (people.isNotEmpty() && !container.referenceFrame) item("people") {
+                GlassSurface(GlassStyles.Card, RoundedCornerShape(24.dp), Modifier.fillMaxWidth(), shadows = listOf(Shadows.Card)) {
+                    Column(Modifier.padding(cssBorder())) {
+                        SectionLabel("Osoby i rozmowy · ${people.size}", Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp))
+                        people.forEachIndexed { i, person ->
+                            Row(Modifier.fillMaxWidth().then(if (i > 0) Modifier.drawTopLine(ChatraColors.Ink06) else Modifier)
+                                .semantics(mergeDescendants = true) { role = Role.Button }
+                                .pressable({ keyboard?.hide(); onPerson(person) })
+                                .padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                val (content, tone) = person.conversation?.let { app.chatra.ui.common.avatarFor(it) }
+                                    ?: (app.chatra.core.designsystem.component.AvatarContent.Initials(person.title.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" })
+                                        to app.chatra.core.designsystem.component.AvatarTones.forKey(person.title))
+                                app.chatra.core.designsystem.component.Avatar(content, tone, 40.dp)
+                                Column(Modifier.weight(1f)) {
+                                    BasicText(buildAnnotatedString { append(person.title); searchTermRanges(person.title, query).forEach { addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = ChatraColors.Accent), it.first, it.last + 1) } },
+                                        style = chatraText(16f, 600), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    BasicText(person.subtitle, style = chatraText(13f, color = ChatraColors.TextSecondary), maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (state.loading || state.error || state.results.indexing || (state.results.hits.isEmpty() && (people.isEmpty() || query.isBlank()))) item {
                 GlassSurface(GlassStyles.Card, RoundedCornerShape(24.dp), Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         BasicText(when { state.error -> state.message ?: "Nie udało się odczytać wiadomości."; state.loading -> "Wyszukiwanie…"; state.results.indexing -> "Indeksowanie: ${state.results.indexed}/${state.results.totalDocuments}"; query.isBlank() -> "Wpisz tekst, aby wyszukać wiadomości."; else -> "Brak wyników. Zmień zapytanie lub filtry." }, style = chatraText(15f))
