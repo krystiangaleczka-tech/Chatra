@@ -32,6 +32,22 @@ import org.junit.Test
 class GalleryUiTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    @Test fun fastSidewaysFlickWithDriftDownStaysInPreview() {
+        withActivity {
+            compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()
+            compose.onNodeWithText("Wspólne media").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Zdjęcia · 4").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithContentDescription("Zdjęcie 2").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("2 z 4").fetchSemanticsNodes().size == 1 }
+            // Szybki rzut w lewo, który przy okazji schodzi trochę w dół: ma przewinąć zdjęcie, nie zamykać podglądu.
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).performTouchInput {
+                swipe(androidx.compose.ui.geometry.Offset(width * 0.75f, center.y), androidx.compose.ui.geometry.Offset(width * 0.2f, center.y + height * 0.08f), durationMillis = 90)
+            }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("3 z 4").fetchSemanticsNodes().size == 1 }
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).assertExists()
+        }
+    }
+
     @Test fun swipeDownFromCarouselClosesPreview() {
         withActivity {
             compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()

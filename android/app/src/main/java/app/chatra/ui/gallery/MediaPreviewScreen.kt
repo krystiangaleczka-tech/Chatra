@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -221,23 +222,40 @@ fun MediaPreviewScreen(
             // dotknięcie sąsiedniego przewija do niego.
             var dragY by remember { mutableFloatStateOf(0f) }
             var exiting by remember { mutableStateOf(false) }
-            val threshold = with(density) { 90.dp.toPx() }
+            // Progi w dp (nie w pikselach): na A15 1400 px/s to tylko ok. 530 dp/s, więc szybkie przesunięcie
+            // w bok z lekkim zejściem w dół zamykało podgląd. Teraz zamknięcie wymaga wyraźnego ruchu w dół.
+            val threshold = with(density) { 110.dp.toPx() }
+            val expandDistance = with(density) { 80.dp.toPx() }
+            val minFlingDistance = with(density) { 48.dp.toPx() }
+            val flingVelocity = with(density) { 1600.dp.toPx() }
+            val activation = with(density) { 22.dp.toPx() }
+            val exclusionBand = with(density) { 200.dp.toPx() }
+            val sideVelocity = with(density) { 700.dp.toPx() }
             val screenHeight = with(density) { maxHeight.toPx() }
             val gestureScope = rememberCoroutineScope()
             val touchSlop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop
             fun animateDrag(to: Float, spec: androidx.compose.animation.core.AnimationSpec<Float>, then: () -> Unit = {}) {
                 gestureScope.launch { androidx.compose.animation.core.animate(dragY, to, animationSpec = spec) { value, _ -> dragY = value }; then() }
             }
-            fun settle(velocity: Float) {
+            /**
+             * Decyzja po puszczeniu: liczy się przebyta droga albo szybki, wyraźnie pionowy ruch (prędkość pionowa
+             * większa niż pozioma i co najmniej 48 dp drogi). Gest głównie w bok nigdy nie zamyka podglądu.
+             */
+            fun settle(vx: Float, vy: Float, dx: Float) {
+                val verticalFling = kotlin.math.abs(vy) > flingVelocity && kotlin.math.abs(vy) > kotlin.math.abs(vx) * 1.3f
+                val sideways = kotlin.math.abs(dx) > kotlin.math.abs(dragY) * 1.6f
+                val up = !sideways && (dragY < -expandDistance || (verticalFling && vy < 0 && dragY < -minFlingDistance))
+                val down = !sideways && (dragY > threshold || (verticalFling && vy > 0 && dragY > minFlingDistance))
+                val back = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.85f, stiffness = 380f)
                 when {
-                    dragY < -threshold || velocity < -1400f -> { expanded = true; animateDrag(0f, androidx.compose.animation.core.spring(stiffness = 420f)) }
-                    (dragY > threshold || velocity > 1400f) && expanded -> { expanded = false; animateDrag(0f, androidx.compose.animation.core.spring(stiffness = 420f)) }
-                    dragY > threshold || velocity > 1400f -> {
+                    up && !expanded -> { expanded = true; animateDrag(0f, back) }
+                    down && expanded -> { expanded = false; animateDrag(0f, back) }
+                    down -> {
                         // Zdjęcie odjeżdża w dół i gaśnie, dopiero potem zamykamy ekran (bez szarpnięcia przejścia).
                         exiting = true
-                        animateDrag(screenHeight * 0.6f, androidx.compose.animation.core.tween(170, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { onBack() }
+                        animateDrag(screenHeight * 0.6f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { onBack() }
                     }
-                    else -> animateDrag(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 500f))
+                    else -> animateDrag(0f, back)
                 }
             }
             fun tap(x: Float, width: Float) {
@@ -262,6 +280,13 @@ fun MediaPreviewScreen(
                     } else alpha *= 1f - expand
                 },
                 modifier = Modifier
+                    .systemGestureExclusion { coordinates ->
+                        // Nawigacja gestami: przesunięcie zaczęte przy krawędzi nad zdjęciami ma przewijać karuzelę,
+                        // a nie robić systemowe „Wstecz”. Android pozwala wyłączyć do 200 dp wysokości na krawędź.
+                        val band = exclusionBand.coerceAtMost(coordinates.size.height.toFloat())
+                        val top = (coordinates.size.height - band) / 2f
+                        androidx.compose.ui.geometry.Rect(0f, top, coordinates.size.width.toFloat(), top + band)
+                    }
                     .graphicsLayer {
                         // Cała karuzela idzie za palcem: także sąsiednie zdjęcia w trakcie przewijania w bok.
                         val shrink = 1f - dismissProgress() * 0.22f
@@ -275,25 +300,57 @@ fun MediaPreviewScreen(
                             val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                             tracker.addPosition(down.uptimeMillis, down.position)
                             var vertical = false
+                            var horizontal = false
                             var moved = false
                             var startY = 0f
+                            var startX = 0f
+                            var applied = 0f
                             var last = down
+                            // Przewijanie w bok prowadzimy sami: jeden gest zmienia zdjęcie najwyżej o jedno, nawet gdy
+                            // palec przejedzie cały ekran (strona karuzeli jest węższa niż ekran, więc pager przeskakiwał o dwa).
+                            // Nowe dotknięcie łapie zdjęcie w trakcie animacji; animacji zamykania nie przerywamy.
+                            if (!exiting) gestureScope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.cancel() }
+                            val startPage = pager.currentPage
+                            val pageSize = (pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing).toFloat().coerceAtLeast(1f)
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.changes.size > 1) { vertical = false; moved = true; break }
+                                if (event.changes.size > 1) { moved = true; break }
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 last = change
                                 tracker.addPosition(change.uptimeMillis, change.position)
                                 val dx = change.position.x - down.position.x
                                 val dy = change.position.y - down.position.y
                                 if (!moved && (kotlin.math.abs(dx) > touchSlop || kotlin.math.abs(dy) > touchSlop)) moved = true
-                                if (!vertical && kotlin.math.abs(dy) > touchSlop * 1.5f) { vertical = true; startY = dy - dragY }
-                                if (vertical && !exiting) dragY = dy - startY
+                                // Pion włącza się dopiero przy wyraźnym ruchu w górę lub w dół (22 dp i kąt ponad ok. 35°);
+                                // potem zdjęcie dalej idzie za palcem także przy jednoczesnym przesuwaniu w bok.
+                                if (!vertical && kotlin.math.abs(dy) > activation && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 0.7f) { vertical = true; startY = dy - dragY }
+                                if (!horizontal && !expanded && kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) >= kotlin.math.abs(dy) * 0.6f) { horizontal = true; startX = dx }
+                                if (vertical && !exiting) dragY = (dy - startY).let { if (expanded && it < 0f) it * 0.35f else it }
+                                if (horizontal && !exiting) {
+                                    // Brzegi listy stawiają lekki opór; poza tym zdjęcie idzie dokładnie za palcem.
+                                    val limitBack = if (startPage > 0) pageSize else pageSize * 0.15f
+                                    val limitNext = if (startPage < list.lastIndex) pageSize else pageSize * 0.15f
+                                    val target = (dx - startX).coerceIn(-limitNext, limitBack)
+                                    pager.dispatchRawDelta(-(target - applied))
+                                    applied = target
+                                    change.consume()
+                                }
                                 if (!change.pressed) break
                             }
                             if (exiting) return@awaitEachGesture
+                            val velocity = tracker.calculateVelocity()
+                            if (horizontal) {
+                                // Następne zdjęcie: przesunięcie o ponad 22% strony albo szybki rzut w bok.
+                                val fast = kotlin.math.abs(velocity.x) > sideVelocity && kotlin.math.abs(velocity.x) > kotlin.math.abs(velocity.y)
+                                val targetPage = when {
+                                    (applied < -pageSize * 0.22f || (fast && velocity.x < 0 && applied < 0)) && startPage < list.lastIndex -> startPage + 1
+                                    (applied > pageSize * 0.22f || (fast && velocity.x > 0 && applied > 0)) && startPage > 0 -> startPage - 1
+                                    else -> startPage
+                                }
+                                gestureScope.launch { pager.animateScrollToPage(targetPage, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 320f)) }
+                            }
                             when {
-                                vertical -> settle(tracker.calculateVelocity().y)
+                                vertical -> settle(velocity.x, velocity.y, last.position.x - down.position.x)
                                 !moved && last.uptimeMillis - down.uptimeMillis < 400 -> tap(down.position.x, size.width.toFloat())
                                 dragY != 0f -> animateDrag(0f, androidx.compose.animation.core.spring(stiffness = 500f))
                             }
@@ -304,6 +361,8 @@ fun MediaPreviewScreen(
                         customActions = listOf(
                             if (expanded) CustomAccessibilityAction("Zmniejsz zdjęcie") { expanded = false; true }
                             else CustomAccessibilityAction("Powiększ zdjęcie") { expanded = true; true },
+                            CustomAccessibilityAction("Następne zdjęcie") { if (pager.currentPage < list.lastIndex) gestureScope.launch { pager.animateScrollToPage(pager.currentPage + 1) }; true },
+                            CustomAccessibilityAction("Poprzednie zdjęcie") { if (pager.currentPage > 0) gestureScope.launch { pager.animateScrollToPage(pager.currentPage - 1) }; true },
                             CustomAccessibilityAction("Zamknij podgląd") { onBack(); true },
                         )
                     },
@@ -382,7 +441,7 @@ private fun Carousel(
 ) {
     HorizontalPager(
         pager, modifier.fillMaxSize().padding(top = top, bottom = bottom),
-        contentPadding = PaddingValues(horizontal = CarouselPadding), beyondViewportPageCount = 1, userScrollEnabled = !expanded,
+        contentPadding = PaddingValues(horizontal = CarouselPadding), beyondViewportPageCount = 1, userScrollEnabled = false,
         key = { list[it].id.value },
     ) { page ->
         val item = list[page]
