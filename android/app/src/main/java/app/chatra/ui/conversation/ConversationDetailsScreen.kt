@@ -170,7 +170,9 @@ fun ConversationDetailsScreen(
                         }
                     }
                 }
-                DetailsAction("Zadzwoń", !busy && numbers.isNotEmpty()) { if (numbers.size == 1) dial(0) else dialog = DetailsDialog.Call }
+                // Numery z danych demonstracyjnych mogą należeć do prawdziwych osób, więc demo nie otwiera dialera.
+                DetailsAction("Zadzwoń", !busy && numbers.isNotEmpty() && !container.isDemo) { if (numbers.size == 1) dial(0) else dialog = DetailsDialog.Call }
+                if (container.isDemo) BasicText("Połączenia są wyłączone w podglądzie demonstracyjnym.", style = chatraText(14f, color = ChatraColors.TextSecondary))
                 DetailsAction("Szukaj w tej rozmowie", !busy, onSearch)
                 DetailsAction(if (muted) "Zmień wyciszenie" else "Wycisz", !busy) { dialog = DetailsDialog.Mute }
                 DetailsAction(if (summary.pinned) "Odepnij rozmowę" else "Przypnij rozmowę", !busy) {
