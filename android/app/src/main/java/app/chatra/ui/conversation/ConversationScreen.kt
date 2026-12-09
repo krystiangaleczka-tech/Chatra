@@ -144,7 +144,7 @@ fun ConversationScreen(
         LaunchedEffect(state.summary, state.messages, state.hasOlder, state.history) {
             val summary = state.summary
             if (unreadResolved || summary == null || state.history != app.chatra.core.model.HistoryStatus.Ready) return@LaunchedEffect
-            when (val anchor = unreadAnchor(state.messages, summary.unreadCount, state.hasOlder, unreadPages)) {
+            when (val anchor = unreadAnchor(state.messages, summary.unreadCount, state.hasOlder, unreadPages, summary.markedUnread)) {
                 UnreadAnchor.LoadOlder -> { unreadPages++; model.loadOlder() }
                 UnreadAnchor.None -> { unreadResolved = true; unreadPositioned = true }
                 is UnreadAnchor.At -> { unreadKey = "m-${anchor.ref}"; unreadCount = anchor.count; unreadResolved = true }

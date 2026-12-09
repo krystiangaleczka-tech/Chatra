@@ -74,9 +74,8 @@ class SystemIntegrationTest {
             override suspend fun request() = RoleRequestResult.Unavailable
             override fun openSystemSettings() {}
         }
-        val sims = object : SimRepository { override fun cards() = flowOf(listOf(sim)) }
-        return if (time == null) PersistentSmsQueue(context, db, role, history, sims, PlatformSmsText(context), RoomDrafts(db), transport, work)
-        else PersistentSmsQueue(context, db, role, history, sims, PlatformSmsText(context), RoomDrafts(db), transport, work, time)
+        return if (time == null) PersistentSmsQueue(context, db, role, history, PlatformSmsText(context), RoomDrafts(db), transport, work)
+        else PersistentSmsQueue(context, db, role, history, PlatformSmsText(context), RoomDrafts(db), transport, work, time)
     }
     private fun draft(body: String, address: String) = Draft(DraftId.new(), null, listOf(Address(address)), body, RecipientMode.Single, emptyList(), sim.id, Instant.now(), subscriptionLabel = sim.label)
     private fun status(attempt: OutgoingAttempt, part: Int, kind: String = "sent") = Intent("app.chatra.SMS_STATUS", Uri.parse("chatra-callback://sms/${attempt.id}/$part/$kind/${attempt.callbackToken}"))
@@ -217,8 +216,14 @@ class SystemIntegrationTest {
         context.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf("_id"), "address=? AND read=0", arrayOf(sender), null)!!.use { assertEquals(447, it.count) }
         history.setPinned(summary.id, true); history.refresh()
         withTimeout(15000) { history.inbox().first { it.any { row -> row.id == summary.id && row.pinned && row.unreadCount == 447 } } }
-        history.markRead(summary.id); history.markUnread(summary.id)
-        withTimeout(15000) { history.inbox().first { it.any { row -> row.id == summary.id && row.unreadCount == 450 } } }
+        history.markRead(summary.id)
+        withTimeout(15000) { history.inbox().first { it.any { row -> row.id == summary.id && row.unreadCount == 0 } } }
+        // Ręczne „nieprzeczytane” jest lokalne: licznik 1, provider bez zmian.
+        history.markUnread(summary.id)
+        withTimeout(15000) { history.inbox().first { it.any { row -> row.id == summary.id && row.unreadCount == 1 && row.markedUnread } } }
+        context.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf("_id"), "address=? AND read=0", arrayOf(sender), null)!!.use { assertEquals(0, it.count) }
+        history.markShown(summary.id, setOf(initial.last().ref))
+        withTimeout(15000) { history.inbox().first { it.any { row -> row.id == summary.id && row.unreadCount == 0 && !row.markedUnread } } }
         Unit
     }
 
