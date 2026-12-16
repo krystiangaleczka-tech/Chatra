@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.pow
 
 /**
  * Ustawienia testowego szkła „Liquid Glass” (suwaki 0–1). Gdy [LocalLiquidGlass] ma wartość, szklane panele
@@ -56,11 +57,15 @@ data class LiquidGlass(
     val dispersion: Float = .57f,
     val simple: Boolean = false,
 ) {
-    /** Mnożnik σ rozmycia: 0 % ≈ prawie przejrzyste szkło, 64 % ≈ dotychczasowe rozmycie, 100 % = 1,5 ×. */
-    internal val blurScale: Float get() = .15f + 1.35f * blur.coerceIn(0f, 1f)
+    /**
+     * Mnożnik σ rozmycia panelu: 0 % ostro, 100 % = dotychczasowe zmrożenie. Krzywa blur^3,3 daje przy 64 %
+     * ok. 0,23 σ (≈ 6 dp przy panelach 28 dp): wzór pod szkłem zostaje czytelny w ok. 1/3 kontrastu, jak
+     * mieszanka obrazu ostrego i zmrożonego w szkle launchera Luma przy tym samym ustawieniu.
+     */
+    internal val blurScale: Float get() = blur.coerceIn(0f, 1f).toDouble().pow(3.3).toFloat()
 
-    /** Mnożnik krycia gradientu powierzchni: 0 % bez wypełnienia, 36 % ≈ 0,58 dotychczasowego. */
-    internal val fillScale: Float get() = 1.6f * opacity.coerceIn(0f, 1f)
+    /** Mnożnik krycia gradientu powierzchni: 36 % ≈ 0,45 dotychczasowego (górna krawędź kontrolki ≈ 0,33). */
+    internal val fillScale: Float get() = 1.25f * opacity.coerceIn(0f, 1f)
 
     internal val lens: Boolean get() = !simple && refraction > 0f
 }
@@ -221,7 +226,8 @@ internal object LiquidShaders {
         highlight.setFloatUniform("rim", rim)
         highlight.setFloatUniform("fresnel", .22f)
         highlight.setFloatUniform("glare", .85f)
-        highlight.setFloatUniform("light", -.7071f, -.7071f)
+        // Światło z lewej u góry, jak w szkle launchera Luma: znormalizowany wektor (-0,74; -1).
+        highlight.setFloatUniform("light", -.5948f, -.8038f)
         return highlight
     }
 }

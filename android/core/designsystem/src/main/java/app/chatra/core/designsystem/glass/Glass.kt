@@ -209,18 +209,20 @@ private class GlassNode(
         // szczegóły, a warstwa zajmuje 1/16 pamięci i pracy GPU (CH003). Po rozmyciu skalowana z powrotem.
         val k = downsample(sigma)
         // Soczewka Liquid Glass liczona na tej samej (zmniejszonej) warstwie, po rozmyciu: kilka próbek na
-        // piksel warstwy zamiast osobnego przebiegu w pełnej rozdzielczości. Pas krawędzi do 24 dp.
+        // piksel warstwy zamiast osobnego przebiegu w pełnej rozdzielczości. Pas krawędzi jak w launcherze
+        // Luma: 34 % krótszego boku, najwyżej 17 dp.
         val lens = if (tuning != null && radii != null && tuning.lens) {
-            val thickness = min(24.dp.toPx(), size.minDimension / 2f)
+            val thickness = min(17.dp.toPx(), size.minDimension * .34f)
             LensKey(size.width, size.height, radii, thickness, thickness * tuning.refraction, .35f * tuning.dispersion.coerceIn(0f, 1f))
         } else null
         val key = EffectKey(sigma, style.saturation, k, lens)
         if (effectFor != key) {
             val r = sigmaToRadius(sigma * k)
-            val blur = RenderEffect.createColorFilterEffect(
-                ColorMatrixColorFilter(ColorMatrix().apply { setToSaturation(style.saturation) }.values),
-                RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP),
-            )
+            val saturation = ColorMatrixColorFilter(ColorMatrix().apply { setToSaturation(style.saturation) }.values)
+            // Liquid Glass przy rozmyciu 0 % nie rozmywa wcale; zerowego promienia nie podajemy do HWUI.
+            val blur = if (r > 0f) {
+                RenderEffect.createColorFilterEffect(saturation, RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP))
+            } else RenderEffect.createColorFilterEffect(saturation)
             layer.renderEffect = (
                 if (lens != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     RenderEffect.createChainEffect(LiquidShaders.lens(lens, margin, k), blur)
