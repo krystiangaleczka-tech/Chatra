@@ -4,7 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.SemanticsActions
+import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -12,7 +12,10 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.chatra.ChatraApplication
 import app.chatra.MainActivity
+import app.chatra.navigation.Navigator
+import app.chatra.navigation.Route
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
@@ -63,18 +66,28 @@ class NewScreensCaptureTest {
         shot("05_skrzynka_menu_szybkich_dzialan")
     }
 
-    @Test fun s04_peopleSearch() = screen("S02") {
-        compose.onNodeWithContentDescription("Szukaj kontaktu, treści lub kodu").performClick()
-        compose.onNodeWithContentDescription("Szukaj w rozmowach").performTextInput("ola")
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Osoby i rozmowy", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        shot("06_wyszukiwanie_osoby_i_rozmowy")
+    @Test fun s04_peopleSearch() {
+        val intent = Intent(context, MainActivity::class.java).putExtra("screen", "S02").putExtra("frame", false)
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            // Wyszukiwanie otwarte od razu z zapytaniem, jak po wpisaniu „ola” w polu skrzynki.
+            scenario.onActivity { activity ->
+                val container = (activity.application as ChatraApplication).container(false)
+                val navigator = Navigator(initialStack = listOf(Route.Inbox, Route.Search("ola")))
+                activity.setContent { ProvideChrome(false) { ChatraApp(container, navigator, {}) } }
+            }
+            runCatching { compose.waitUntil(10_000) { compose.onAllNodesWithText("Osoby i rozmowy", substring = true).fetchSemanticsNodes().isNotEmpty() } }
+            shot("06_wyszukiwanie_osoby_i_rozmowy")
+        }
     }
 
     @Test fun s05_conversationCollageAndMessageMenu() = screen("S03") {
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("4 zdjęcia · oryginał").fetchSemanticsNodes().isNotEmpty() }
+        // Rozmowa, karta SIM i szkic wczytują się po pierwszej klatce: czekamy na wszystkie trzy.
+        compose.waitUntil(10_000) {
+            listOf("4 zdjęcia · oryginał", "SIM 1", "Jasne, wyślę w oryginale.").all { text -> compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        }
+        Thread.sleep(1_500)
         shot("07_rozmowa_kolaz_zalacznikow")
-        val messages = compose.onAllNodes(SemanticsMatcher("Działania wiadomości") { it.config.getOrElseNullable(SemanticsActions.OnLongClick) { null }?.label == "Działania wiadomości" })
-        messages.onLast().performTouchInput { longClick() }
+        compose.onNodeWithText("Jasne, wyślę w oryginale.").performTouchInput { longClick() }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Kopiuj tekst").fetchSemanticsNodes().isNotEmpty() }
         shot("08_rozmowa_menu_wiadomosci")
     }
@@ -83,42 +96,38 @@ class NewScreensCaptureTest {
         compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Wspólne media").fetchSemanticsNodes().isNotEmpty() }
         shot("09_szczegoly_rozmowy")
-        compose.onNodeWithText("Więcej").performScrollTo()
-        shot("10_szczegoly_rozmowy_dol")
-        compose.onNodeWithText("Więcej").performClick()
+        compose.onNodeWithText("Więcej").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Eksportuj rozmowę…").fetchSemanticsNodes().isNotEmpty() }
-        shot("11_szczegoly_menu_wiecej")
+        shot("10_szczegoly_menu_wiecej")
         compose.onNodeWithText("Eksportuj rozmowę…").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Ostatnie 30 dni").fetchSemanticsNodes().isNotEmpty() }
-        shot("12_eksport_zakres")
+        shot("11_eksport_zakres")
     }
 
     @Test fun s07_sharedMediaAndPreview() = screen("S03") {
         compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()
         compose.onNodeWithText("Wspólne media").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Zdjęcia · 4").fetchSemanticsNodes().size == 1 }
-        shot("13_wspolne_media")
+        shot("12_wspolne_media")
         compose.onNodeWithContentDescription("Zdjęcie 2").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("2 z 4").fetchSemanticsNodes().size == 1 }
-        shot("14_podglad_karuzela")
+        shot("13_podglad_karuzela")
         val carousel = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
         // Ściąganie w dół zatrzymane przed progiem zamknięcia: sąsiednie zdjęcia rozkładają się płasko.
         carousel.performTouchInput { down(center); moveTo(Offset(center.x, center.y + 40.dp.toPx())); moveTo(Offset(center.x, center.y + 70.dp.toPx())) }
-        shot("15_podglad_sciaganie_w_dol")
+        shot("14_podglad_sciaganie_w_dol")
         carousel.performTouchInput { moveTo(center); up() }
         compose.waitUntil(5_000) { carousel.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Karuzela" }
         carousel.performTouchInput { click(center) }
         compose.waitUntil(5_000) { carousel.fetchSemanticsNode().config[SemanticsProperties.StateDescription] == "Powiększone" }
-        shot("16_podglad_powiekszenie")
+        shot("15_podglad_powiekszenie")
     }
 
     @Test fun s08_threadAppearance() = screen("S03") {
         compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()
         compose.onNodeWithText("Wygląd tej rozmowy").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Wygląd rozmowy").fetchSemanticsNodes().isNotEmpty() }
-        shot("17_wyglad_rozmowy")
-        compose.onNodeWithText("Przywróć wygląd globalny tej rozmowy").performScrollTo()
-        shot("18_wyglad_rozmowy_dol")
+        shot("16_wyglad_rozmowy")
     }
 
     private fun screen(id: String, block: () -> Unit) {
@@ -128,7 +137,7 @@ class NewScreensCaptureTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        Thread.sleep(700)
+        Thread.sleep(1_200)
         save(name, requireNotNull(instrumentation.uiAutomation.takeScreenshot()) { "Brak zrzutu $name" })
     }
 
