@@ -80,6 +80,10 @@ object ChatraIcons {
     val Link = icon(p("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"), p("M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"))
     val Document = icon(p("M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"), p("M14 3.5V8h4M9 12.5h6M9 16h6"))
     val External = icon(p("M14 4.5h5.5V10M19.5 4.5L11 13"), p("M17 13.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H11"))
+    /** Szczegóły rozmowy (16.12.2026): zadzwoń, powiadomienia włączone i wyciszone. */
+    val Phone = icon(p("M6.6 4h2.6l1.4 3.8-1.9 1.3a10.5 10.5 0 0 0 6.2 6.2l1.3-1.9 3.8 1.4v2.6a1.6 1.6 0 0 1-1.7 1.6A15.4 15.4 0 0 1 5 5.7 1.6 1.6 0 0 1 6.6 4z"))
+    val Bell = icon(p("M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"), p("M10 20.5a2 2 0 0 0 4 0"))
+    val BellOff = icon(p("M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"), p("M10 20.5a2 2 0 0 0 4 0"), p("M4 4l16 16"))
 
     val all: Map<String, ChatraIcon> = mapOf(
         "Chat" to Chat, "Check" to Check, "Minus" to Minus, "More" to More, "Search" to Search, "Pin" to Pin,

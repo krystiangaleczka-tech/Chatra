@@ -92,16 +92,17 @@ class NewScreensCaptureTest {
         shot("08_rozmowa_menu_wiadomosci")
     }
 
-    @Test fun s06_detailsMoreAndExport() = screen("S03") {
+    @Test fun s06_detailsQuickActionsAndRows() = screen("S03") {
         compose.onNodeWithContentDescription("Szczegóły rozmowy").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Wspólne media").fetchSemanticsNodes().isNotEmpty() }
         shot("09_szczegoly_rozmowy")
-        compose.onNodeWithText("Więcej").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Eksportuj rozmowę…").fetchSemanticsNodes().isNotEmpty() }
-        shot("10_szczegoly_menu_wiecej")
-        compose.onNodeWithText("Eksportuj rozmowę…").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Ostatnie 30 dni").fetchSemanticsNodes().isNotEmpty() }
-        shot("11_eksport_zakres")
+        compose.onNodeWithText("Wycisz").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Wycisz na godzinę").fetchSemanticsNodes().isNotEmpty() }
+        shot("10_szczegoly_menu_wycisz")
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Wycisz na godzinę").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Przenieś do kosza…").performScrollTo()
+        shot("11_szczegoly_dol")
     }
 
     @Test fun s07_sharedMediaAndPreview() = screen("S03") {
@@ -128,6 +129,13 @@ class NewScreensCaptureTest {
         compose.onNodeWithText("Wygląd tej rozmowy").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Wygląd rozmowy").fetchSemanticsNodes().isNotEmpty() }
         shot("16_wyglad_rozmowy")
+        compose.onNode(hasText("Śliwkowy") and hasAnyAncestor(hasContentDescription("Akcent rozmowy"))).performScrollTo().performClick()
+        compose.onNode(hasText("Różowe") and hasAnyAncestor(hasContentDescription("Tło rozmowy"))).performScrollTo().performClick()
+        compose.onNode(hasText("Zaokrąglone") and hasAnyAncestor(hasContentDescription("Dymki rozmowy"))).performScrollTo()
+        shot("17_wyglad_rozmowy_wybor")
+        compose.onNodeWithText("Przywróć wygląd globalny tej rozmowy").performScrollTo()
+        shot("18_wyglad_rozmowy_dol")
+        compose.onNodeWithText("Przywróć wygląd globalny tej rozmowy").performClick()
     }
 
     private fun screen(id: String, block: () -> Unit) {

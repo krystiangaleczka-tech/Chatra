@@ -107,7 +107,7 @@ class ConversationDetailsTest {
             compose.onNodeWithText("Wycisz").performScrollTo().performClick()
             compose.onNodeWithText("Wycisz na godzinę").performClick()
             compose.onNodeWithText("Powiadomienia wyciszone").assertExists()
-            compose.onNodeWithText("Zmień wyciszenie").performScrollTo().performClick()
+            compose.onNodeWithText("Wyciszona").performScrollTo().performClick()
             compose.onNodeWithText("Włącz powiadomienia").performClick()
             compose.onNodeWithContentDescription("Wróć do wiadomości").performClick()
             compose.onNodeWithContentDescription("Wiadomość SMS do Ola Nowak").assertTextEquals("CH065 szkic testowy")

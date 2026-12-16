@@ -3,12 +3,12 @@ package app.chatra.ui.conversation
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,12 +24,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.chatra.core.designsystem.background.Backgrounds
@@ -37,7 +40,10 @@ import app.chatra.core.designsystem.component.Avatar
 import app.chatra.core.designsystem.component.GlassCircleButton
 import app.chatra.core.designsystem.component.GlassStyles
 import app.chatra.core.designsystem.component.GlassSurface
+import app.chatra.core.designsystem.component.ChatraSwitch
+import app.chatra.core.designsystem.component.Shadows
 import app.chatra.core.designsystem.icon.ChatraIcons
+import app.chatra.core.designsystem.icon.Icon
 import app.chatra.core.designsystem.theme.ChatraColors
 import app.chatra.core.designsystem.theme.chatraText
 import app.chatra.core.model.SimChoice
@@ -47,9 +53,10 @@ import app.chatra.ui.ChatraScreen
 import app.chatra.ui.LocalChrome
 import app.chatra.ui.LocalContainer
 import app.chatra.ui.common.ChoiceDialog
+import app.chatra.ui.common.GlassGroup
+import app.chatra.ui.common.GlassQuickAction
+import app.chatra.ui.common.GlassRow
 import app.chatra.ui.common.SimPicker
-import app.chatra.ui.common.TextAction
-import androidx.compose.foundation.layout.Box
 import app.chatra.ui.common.LocalPopover
 import app.chatra.ui.common.PopoverItem
 import app.chatra.ui.common.PopoverPlacement
@@ -59,7 +66,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class DetailsDialog { Call, Mute, More, Block, Trash, ExportRange, ExportNumbers, Shortcut }
+private enum class DetailsDialog { Call, Block, Trash, ExportRange, ExportNumbers, Shortcut }
 
 /** CH065. Shares the conversation model so navigation retains its draft and SIM selection. */
 @Composable
@@ -104,17 +111,7 @@ fun ConversationDetailsScreen(
     // Skrót: wyłącznie w pełnej wersji (identyfikatory demo nie przechodzą walidacji wejścia) i gdy launcher go obsługuje.
     val shortcutAvailable = !container.isDemo && shortcuts.supported
     val popover = LocalPopover.current
-    var moreBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    fun moreOptions(summary: app.chatra.core.model.ConversationSummary): List<Pair<String, () -> Unit>> = buildList {
-        add("Zaplanuj wiadomość" to { onSchedule() })
-        add((if (allBlocked) "Odblokuj lokalnie" else "Zablokuj lokalnie") to {
-            if (container.organization.editable) dialog = DetailsDialog.Block else error = "Zmiana blokad jest niedostępna w tym wariancie aplikacji."
-        })
-        add("Eksportuj rozmowę…" to { dialog = DetailsDialog.ExportRange })
-        if (shortcutAvailable) add("Dodaj skrót na ekranie głównym…" to { dialog = DetailsDialog.Shortcut })
-        add("Przenieś do kosza…" to { dialog = DetailsDialog.Trash })
-    }
-
+    var muteBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     fun change(action: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -134,6 +131,12 @@ fun ConversationDetailsScreen(
         catch (_: SecurityException) { error = "System nie pozwolił otworzyć aplikacji telefonu." }
     }
 
+    fun mute(summary: app.chatra.core.model.ConversationSummary, choice: Int) = change {
+        val at = container.clock.now().toEpochMilli()
+        val until = when (choice) { 1 -> at + 3_600_000; 2 -> at + 28_800_000; 3 -> Long.MAX_VALUE; else -> 0L }
+        container.notifications.update { it.copy(mutedUntil = it.mutedUntil + (summary.id.value to until)) }
+    }
+
     ChatraScreen(Backgrounds.Conversation) {
         Column(
             Modifier.fillMaxSize().semantics { paneTitle = "Szczegóły rozmowy" }
@@ -149,65 +152,76 @@ fun ConversationDetailsScreen(
             notice?.let { BasicText(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = chatraText(15f, 600)) }
             if (summary == null) {
                 BasicText(if (state.busy) "Wczytywanie rozmowy…" else "Rozmowa jest niedostępna. Sprawdź dostęp do wiadomości i spróbuj ponownie.", style = chatraText(16f))
-                TextAction("Powtórz", { change { container.conversations.refresh() } }, enabled = !busy)
+                GlassGroup {
+                    GlassRow("Powtórz", ChatraIcons.Chat, ChatraColors.Accent, first = true, enabled = !busy, onClick = { change { container.conversations.refresh() } })
+                }
             } else {
-                GlassSurface(GlassStyles.Card, RoundedCornerShape(24.dp), Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassSurface(GlassStyles.Card, RoundedCornerShape(24.dp), Modifier.fillMaxWidth(), shadows = listOf(Shadows.Card)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val (content, tone) = avatarFor(summary)
-                        Avatar(content, tone, 64.dp)
-                        BasicText(summary.title, Modifier.semantics { heading() }, style = chatraText(24f, 700))
+                        Avatar(content, tone, 76.dp, textStyle = chatraText(26f, 600), iconSize = 34.dp)
+                        BasicText(summary.title, Modifier.padding(top = 6.dp).semantics { heading() }, style = chatraText(24f, 700).copy(textAlign = TextAlign.Center))
                         BasicText(if (summary.isGroupMms) "Rozmowa grupowa MMS" else "Rozmowa SMS i MMS", style = chatraText(14f, color = ChatraColors.TextSecondary))
                         participants.forEach { person ->
-                            Column {
-                                person.displayName?.let { BasicText(it, style = chatraText(16f, 600)) }
-                                BasicText(person.address.raw.ifBlank { "Brak adresu nadawcy" }, style = chatraText(16f))
-                            }
+                            val address = person.address.raw.ifBlank { "Brak adresu nadawcy" }
+                            val line = if (participants.size > 1 && person.displayName != null) "${person.displayName} · $address" else address
+                            BasicText(line, style = chatraText(15f, 500).copy(textAlign = TextAlign.Center))
                         }
-                        if (numbers.isEmpty()) BasicText("Ten nadawca nie udostępnia numeru do połączeń.", style = chatraText(14f, color = ChatraColors.TextSecondary))
-                        BasicText(if (muted) "Powiadomienia wyciszone" else "Powiadomienia włączone", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = chatraText(15f, 600))
+                        if (numbers.isEmpty()) BasicText("Ten nadawca nie udostępnia numeru do połączeń.", style = chatraText(14f, color = ChatraColors.TextSecondary).copy(textAlign = TextAlign.Center))
+                        Row(
+                            Modifier.padding(top = 6.dp).clip(RoundedCornerShape(14.dp)).background(ChatraColors.Ink06).padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(if (muted) ChatraIcons.BellOff else ChatraIcons.Bell, 15.dp, ChatraColors.TextSecondary, 2f)
+                            BasicText(if (muted) "Powiadomienia wyciszone" else "Powiadomienia włączone", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = chatraText(13f, 600, color = ChatraColors.TextSecondary))
+                        }
                         if (blocks.any { block -> participants.any { recipientKey(it.address.raw) == block.id } }) {
-                            BasicText("Lokalna blokada tłumi powiadomienia. Dostarczone wiadomości pozostają w historii.", style = chatraText(14f, color = ChatraColors.TextSecondary))
+                            BasicText("Lokalna blokada tłumi powiadomienia. Dostarczone wiadomości pozostają w historii.", style = chatraText(14f, color = ChatraColors.TextSecondary).copy(textAlign = TextAlign.Center))
                         }
                     }
                 }
-                // Numery z danych demonstracyjnych mogą należeć do prawdziwych osób, więc demo nie otwiera dialera.
-                DetailsAction("Zadzwoń", !busy && numbers.isNotEmpty() && !container.isDemo) { if (numbers.size == 1) dial(0) else dialog = DetailsDialog.Call }
-                if (container.isDemo) BasicText("Połączenia są wyłączone w podglądzie demonstracyjnym.", style = chatraText(14f, color = ChatraColors.TextSecondary))
-                DetailsAction("Szukaj w tej rozmowie", !busy, onSearch)
-                DetailsAction(if (muted) "Zmień wyciszenie" else "Wycisz", !busy) { dialog = DetailsDialog.Mute }
-                DetailsAction(if (summary.pinned) "Odepnij rozmowę" else "Przypnij rozmowę", !busy) {
-                    change { container.conversations.setPinned(summary.id, !summary.pinned) }
-                }
-                DetailsAction("Wygląd tej rozmowy", !busy && container.conversationAppearance != null, onAppearance)
-                DetailsAction("Karta SIM", !busy && state.sims.any { it.available }) { simPicker = true }
-                BasicText(when (val sim = state.sim) {
-                    is SimChoice.Ready -> sim.sim.label
-                    is SimChoice.NeedsConfirmation -> "Wybierz kartę SIM przed wysłaniem."
-                    SimChoice.NoSim -> "Brak dostępnej karty SIM."
-                }, style = chatraText(14f, color = ChatraColors.TextSecondary))
-                DetailsAction("Wspólne media", !busy && container.gallery != null, onGallery)
-                Box(Modifier.fillMaxWidth().popoverAnchor { moreBounds = it }) {
-                    DetailsAction("Więcej", !busy) {
-                        popover.show(moreBounds, moreOptions(summary).map { (label, action) ->
-                            PopoverItem(label, destructive = label.startsWith("Przenieś do kosza")) { action() }
-                        }, placement = PopoverPlacement.BelowStart)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Numery z danych demonstracyjnych mogą należeć do prawdziwych osób, więc demo nie otwiera dialera.
+                    GlassQuickAction("Zadzwoń", ChatraIcons.Phone, Modifier.weight(1f), enabled = !busy && numbers.isNotEmpty() && !container.isDemo) {
+                        if (numbers.size == 1) dial(0) else dialog = DetailsDialog.Call
+                    }
+                    GlassQuickAction("Szukaj", ChatraIcons.Search, Modifier.weight(1f), enabled = !busy, onClick = onSearch)
+                    GlassQuickAction(if (muted) "Wyciszona" else "Wycisz", if (muted) ChatraIcons.BellOff else ChatraIcons.Bell, Modifier.weight(1f).popoverAnchor { muteBounds = it }, enabled = !busy) {
+                        popover.show(muteBounds, listOf("Włącz powiadomienia", "Wycisz na godzinę", "Wycisz na 8 godzin", "Wycisz do odwołania").mapIndexed { index, label ->
+                            PopoverItem(label) { mute(summary, index) }
+                        }, title = "Powiadomienia tej rozmowy", placement = PopoverPlacement.BelowEnd)
                     }
                 }
-                DetailsAction("Wróć do wiadomości", !busy, onBack)
+                if (container.isDemo) BasicText("Połączenia są wyłączone w podglądzie demonstracyjnym.", Modifier.fillMaxWidth(), style = chatraText(13f, color = ChatraColors.TextSecondary).copy(textAlign = TextAlign.Center))
+                GlassGroup("Ta rozmowa") {
+                    GlassRow("Przypnij rozmowę", ChatraIcons.Pin, Color(0xFFC2570C), summary = if (summary.pinned) "Zostaje na górze listy rozmów" else "Wyświetlaj na górze listy rozmów", first = true, enabled = !busy, trailing = {
+                        ChatraSwitch(summary.pinned, { pinned -> change { container.conversations.setPinned(summary.id, pinned) } }, "Przypnij rozmowę")
+                    })
+                    GlassRow("Wygląd tej rozmowy", ChatraIcons.Appearance, Color(0xFF6A4FD8), summary = "Tło, akcent i dymki tylko tutaj", enabled = !busy && container.conversationAppearance != null, onClick = onAppearance)
+                    GlassRow("Karta SIM", ChatraIcons.Sim, ChatraColors.Accent, summary = when (val sim = state.sim) {
+                        is SimChoice.Ready -> sim.sim.label
+                        is SimChoice.NeedsConfirmation -> "Wybierz kartę SIM przed wysłaniem."
+                        SimChoice.NoSim -> "Brak dostępnej karty SIM."
+                    }, enabled = !busy && state.sims.any { it.available }, onClick = { simPicker = true })
+                    GlassRow("Wspólne media", ChatraIcons.Photo, ChatraColors.Success, summary = "Zdjęcia, filmy, linki i dokumenty", enabled = !busy && container.gallery != null, onClick = onGallery)
+                }
+                GlassGroup("Działania") {
+                    GlassRow("Zaplanuj wiadomość", ChatraIcons.Clock, Color(0xFF0E7C86), first = true, enabled = !busy, onClick = onSchedule)
+                    GlassRow("Eksportuj rozmowę…", ChatraIcons.Share, Color(0xFF5B6275), summary = "Plik tekstowy z wybranego okresu", enabled = !busy, onClick = { dialog = DetailsDialog.ExportRange })
+                    if (shortcutAvailable) GlassRow("Dodaj skrót na ekranie głównym…", ChatraIcons.PlusCircle, Color(0xFF5B6275), enabled = !busy, onClick = { dialog = DetailsDialog.Shortcut })
+                }
+                GlassGroup {
+                    GlassRow(if (allBlocked) "Odblokuj lokalnie" else "Zablokuj lokalnie", ChatraIcons.Blocked, ChatraColors.Error, first = true, enabled = !busy, destructive = !allBlocked, onClick = {
+                        if (container.organization.editable) dialog = DetailsDialog.Block else error = "Zmiana blokad jest niedostępna w tym wariancie aplikacji."
+                    })
+                    GlassRow("Przenieś do kosza…", ChatraIcons.Trash, ChatraColors.Error, enabled = !busy, destructive = true, onClick = { dialog = DetailsDialog.Trash })
+                }
             }
         }
     }
     if (simPicker) SimPicker(state.sims, (state.sim as? SimChoice.Ready)?.sim?.id, model::selectSim, { simPicker = false })
     if (summary != null) when (dialog) {
         DetailsDialog.Call -> ChoiceDialog("Wybierz numer", numbers.map { "${it.label} · ${it.address.raw}" }, ::dial, { dialog = null })
-        DetailsDialog.Mute -> ChoiceDialog("Powiadomienia tej rozmowy", listOf("Włącz powiadomienia", "Wycisz na godzinę", "Wycisz na 8 godzin", "Wycisz do odwołania"), { choice ->
-            change {
-                val at = container.clock.now().toEpochMilli()
-                val until = when (choice) { 1 -> at + 3_600_000; 2 -> at + 28_800_000; 3 -> Long.MAX_VALUE; else -> 0L }
-                container.notifications.update { it.copy(mutedUntil = it.mutedUntil + (summary.id.value to until)) }
-            }
-        }, { dialog = null })
-        DetailsDialog.More -> Unit
         // CH071: zakres i numery wybiera użytkownik, zanim powstanie plik; eksport obejmuje tylko tę rozmowę.
         DetailsDialog.ExportRange -> ChoiceDialog("Co wyeksportować? Plik tekstowy trafi tylko tam, gdzie go udostępnisz.", app.chatra.local.ExportRange.entries.map { it.label }, { choice ->
             exportRange = app.chatra.local.ExportRange.entries[choice]
@@ -243,7 +257,3 @@ fun ConversationDetailsScreen(
     }
 }
 
-@Composable
-private fun DetailsAction(label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextAction(label, onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled)
-}

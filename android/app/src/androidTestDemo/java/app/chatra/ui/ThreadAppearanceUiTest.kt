@@ -36,15 +36,15 @@ class ThreadAppearanceUiTest {
                 compose.onNodeWithText("Wygląd tej rozmowy").performScrollTo().performClick()
                 compose.onNodeWithText("Wygląd rozmowy").assertExists()
                 compose.onNodeWithContentDescription("Podgląd rozmowy w wybranym wyglądzie").assertExists()
-                choose("Akcent · ", "Śliwkowy")
-                choose("Tło · ", "Różowe")
-                choose("Dymki · ", "Łagodny prostokąt")
+                choose("Akcent rozmowy", "Śliwkowy")
+                choose("Tło rozmowy", "Różowe")
+                choose("Dymki rozmowy", "Łagodny prostokąt")
                 scenario.recreate()
-                waitFor("Akcent · Śliwkowy")
-                compose.onNodeWithText("Tło · Różowe").performScrollTo().assertHeightIsAtLeast(48.dp)
-                compose.onNodeWithText("Dymki · Łagodny prostokąt").performScrollTo().assertHeightIsAtLeast(48.dp)
+                waitSelected("Akcent rozmowy", "Śliwkowy")
+                compose.onNode(option("Tło rozmowy", "Różowe")).performScrollTo().assertIsSelected().assertHeightIsAtLeast(48.dp)
+                compose.onNode(option("Dymki rozmowy", "Łagodny prostokąt")).performScrollTo().assertIsSelected().assertHeightIsAtLeast(48.dp)
                 compose.onNodeWithText("Przywróć wygląd globalny tej rozmowy").performScrollTo().performClick()
-                waitFor("Akcent · z ustawień globalnych")
+                waitSelected("Akcent rozmowy", "Globalny")
                 compose.runOnIdle {
                     assertFalse(store.value.value.containsKey(Fixture.Ids.Ola.value))
                     assertEquals(other, store.value.value[Fixture.Ids.Mama.value])
@@ -53,12 +53,13 @@ class ThreadAppearanceUiTest {
         } finally { runBlocking { store.update { original } } }
     }
 
-    private fun choose(prefix: String, option: String) {
-        compose.onNodeWithText(prefix, substring = true).performScrollTo().performClick()
-        compose.onNodeWithText(option).performClick()
-        waitFor(prefix + option)
+    /** Opcja (próbka albo kafelek) w grupie wyboru o podanym opisie. */
+    private fun option(group: String, label: String) = hasText(label) and hasAnyAncestor(hasContentDescription(group))
+    private fun choose(group: String, label: String) {
+        compose.onNode(option(group, label)).performScrollTo().performClick()
+        waitSelected(group, label)
     }
-    private fun waitFor(text: String) {
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().size == 1 }
+    private fun waitSelected(group: String, label: String) {
+        compose.waitUntil(5_000) { compose.onAllNodes(option(group, label) and isSelected()).fetchSemanticsNodes().size == 1 }
     }
 }
