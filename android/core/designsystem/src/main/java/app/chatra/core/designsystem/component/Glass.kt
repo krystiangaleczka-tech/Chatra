@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.chatra.core.designsystem.glass.Backdrop
 import app.chatra.core.designsystem.glass.GlassStyle
+import app.chatra.core.designsystem.glass.LocalLiquidGlass
 import app.chatra.core.designsystem.glass.glass
 import app.chatra.core.designsystem.icon.ChatraIcon
 import app.chatra.core.designsystem.icon.Icon
@@ -104,7 +105,7 @@ fun GlassSurface(
     Box(
         modifier
             .cssShadow(shape, *shadows.toTypedArray())
-            .glass(backdrop, shape, resolved, matte = LocalReduceTransparency.current || tokens.matte),
+            .glass(backdrop, shape, resolved, matte = LocalReduceTransparency.current || tokens.matte, liquid = LocalLiquidGlass.current),
         contentAlignment = contentAlignment,
         content = content,
     )

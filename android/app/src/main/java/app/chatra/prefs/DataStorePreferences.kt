@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -12,6 +13,7 @@ import app.chatra.core.model.AppearanceOverride
 import app.chatra.core.model.AppearancePrefs
 import app.chatra.core.model.Composition
 import app.chatra.core.model.Density
+import app.chatra.core.model.LiquidGlassPrefs
 import app.chatra.core.model.MediaVariant
 import app.chatra.core.model.SendingPrefs
 import app.chatra.core.model.SubscriptionId
@@ -61,6 +63,12 @@ class DataStorePreferences(context: Context, scope: CoroutineScope, name: String
         val textStep = intPreferencesKey("text_step")
         val reduceTransparency = booleanPreferencesKey("reduce_transparency")
         val increaseContrast = booleanPreferencesKey("increase_contrast")
+        val liquidEnabled = booleanPreferencesKey("liquid_glass_enabled")
+        val liquidOpacity = floatPreferencesKey("liquid_glass_opacity")
+        val liquidRefraction = floatPreferencesKey("liquid_glass_refraction")
+        val liquidBlur = floatPreferencesKey("liquid_glass_blur")
+        val liquidDispersion = floatPreferencesKey("liquid_glass_dispersion")
+        val liquidSimple = booleanPreferencesKey("liquid_glass_simple")
         val defaultSim = intPreferencesKey("default_sim")
         val defaultSimLabel = stringPreferencesKey("default_sim_label")
         val undoSeconds = intPreferencesKey("undo_seconds")
@@ -75,8 +83,16 @@ class DataStorePreferences(context: Context, scope: CoroutineScope, name: String
         AppearancePrefs(
             enumOr(p[K.composition], d.composition), enumOr(p[K.mode], d.mode), enumOr(p[K.density], d.density),
             (p[K.textStep] ?: d.textStep).coerceIn(1, 7), p[K.reduceTransparency] ?: d.reduceTransparency, p[K.increaseContrast] ?: d.increaseContrast,
+            d.liquid.let { l ->
+                LiquidGlassPrefs(
+                    p[K.liquidEnabled] ?: l.enabled, unit(p[K.liquidOpacity], l.opacity), unit(p[K.liquidRefraction], l.refraction),
+                    unit(p[K.liquidBlur], l.blur), unit(p[K.liquidDispersion], l.dispersion), p[K.liquidSimple] ?: l.simple,
+                )
+            },
         )
     }
+
+    private fun unit(v: Float?, def: Float): Float = v?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f) ?: def
 
     private fun writeAppearance(p: androidx.datastore.preferences.core.MutablePreferences, v: AppearancePrefs) {
         p[K.composition] = v.composition.name
@@ -85,6 +101,12 @@ class DataStorePreferences(context: Context, scope: CoroutineScope, name: String
         p[K.textStep] = v.textStep
         p[K.reduceTransparency] = v.reduceTransparency
         p[K.increaseContrast] = v.increaseContrast
+        p[K.liquidEnabled] = v.liquid.enabled
+        p[K.liquidOpacity] = v.liquid.opacity
+        p[K.liquidRefraction] = v.liquid.refraction
+        p[K.liquidBlur] = v.liquid.blur
+        p[K.liquidDispersion] = v.liquid.dispersion
+        p[K.liquidSimple] = v.liquid.simple
     }
 
     private fun readSending(p: Preferences) = SendingPrefs(

@@ -119,6 +119,7 @@ fun AppearanceScreen(store: PreferenceStore<AppearancePrefs>, onPro: () -> Unit 
                     }
                 }
             }
+            LiquidGlassCard(prefs.liquid) { change -> update { it.copy(liquid = change(it.liquid)) } }
             Box(Modifier.align(Alignment.CenterHorizontally).heightIn(min = 44.dp).semantics { role = Role.Button }.pressable({ update { AppearancePrefs.Default } }).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 BasicText("Przywróć ustawienia domyślne", style = chatraText(16f, color = ChatraColors.Link))
             }
@@ -206,7 +207,7 @@ internal fun ConversationPreview(prefs: AppearancePrefs, title: String = "Ola No
     val matte = prefs.reduceTransparency || prefs.increaseContrast || prefs.composition == AppearanceComposition.Contrast
     val tokens = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current
     val surface = tokens.surface.copy(alpha = if (matte) 1f else .85f)
-    val base = if (prefs == AppearancePrefs.Default) Color(0xFFF2F4FA) else tokens.background
+    val base = if (prefs.copy(liquid = AppearancePrefs.Default.liquid) == AppearancePrefs.Default) Color(0xFFF2F4FA) else tokens.background
     val scale = if (LocalContainer.current.referenceFrame) prefs.textScale else 1f
     val background = CssBackground(base, if (dark || prefs.composition != AppearanceComposition.Glass) emptyList() else listOf(RadialLayer(.8f, .6f, 0f, 0f, Color(0xFF9CC3FF)), RadialLayer(.7f, .6f, 1f, 1f, Color(0xFFFFC2AE))))
     val threadBackground = conversationBackground(background, tokens, LocalConversationStyle.current)

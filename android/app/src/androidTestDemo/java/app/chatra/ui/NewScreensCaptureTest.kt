@@ -3,8 +3,10 @@ package app.chatra.ui
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.geometry.Offset
 import androidx.activity.compose.setContent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -14,6 +16,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.chatra.ChatraApplication
 import app.chatra.MainActivity
+import app.chatra.core.designsystem.glass.liquidGlassSupported
+import app.chatra.core.model.LiquidGlassPrefs
 import app.chatra.navigation.Navigator
 import app.chatra.navigation.Route
 import org.junit.Assume.assumeTrue
@@ -23,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
+import kotlinx.coroutines.runBlocking
 import java.io.File
 
 /**
@@ -137,6 +142,50 @@ class NewScreensCaptureTest {
         shot("18_wyglad_rozmowy_dol")
         compose.onNodeWithText("Przywróć wygląd globalny tej rozmowy").performClick()
     }
+
+    /** Liquid Glass (test): podgląd na trzech wzorach, suwaki, skrzynka i rozmowa; czasy klatek przy przewijaniu z i bez. */
+    @Test fun s09_liquidGlass() {
+        assumeTrue(liquidGlassSupported())
+        val store = (context.applicationContext as ChatraApplication).container(false).appearance
+        val original = store.value.value
+        try {
+            runBlocking { store.update { it.copy(liquid = LiquidGlassPrefs(enabled = true)) } }
+            screen("S09") {
+                compose.onNodeWithContentDescription("Soczewka szkła. Przeciągnij, by przesunąć.").performScrollTo()
+                shot("19_liquid_glass_paski")
+                compose.onNodeWithContentDescription("Wzór pod szkłem: paski").performSemanticsAction(SemanticsActions.OnClick)
+                shot("20_liquid_glass_szachownica")
+                compose.onNodeWithContentDescription("Wzór pod szkłem: szachownica").performSemanticsAction(SemanticsActions.OnClick)
+                shot("21_liquid_glass_tapeta")
+                compose.onNodeWithContentDescription("Proste szkło").performScrollTo()
+                shot("22_liquid_glass_suwaki")
+            }
+            screen("S02") { shot("23_liquid_glass_skrzynka"); frames("liquid_glass_wlaczone") }
+            screen("S03") { shot("24_liquid_glass_rozmowa") }
+            runBlocking { store.update { it.copy(liquid = it.liquid.copy(enabled = false)) } }
+            screen("S02") { frames("liquid_glass_wylaczone") }
+        } finally { runBlocking { store.update { original } } }
+    }
+
+    /** Statystyki klatek (dumpsys gfxinfo) z kilku przeciągnięć listy; emulator bez GPU, więc tylko do porównania. */
+    private fun frames(label: String) {
+        val pkg = context.packageName
+        shell("dumpsys gfxinfo $pkg reset")
+        repeat(4) {
+            compose.onRoot().performTouchInput { swipeUp(durationMillis = 400) }
+            compose.waitForIdle()
+            compose.onRoot().performTouchInput { swipeDown(durationMillis = 400) }
+            compose.waitForIdle()
+        }
+        val stats = shell("dumpsys gfxinfo $pkg").lines().map { it.trim() }
+            .filter { it.startsWith("Total frames") || it.startsWith("Janky frames") || it.contains("percentile") }
+            .distinct()
+        val dir = requireNotNull(context.getExternalFilesDir("screens")).apply { mkdirs() }
+        File(dir, "klatki_$label.txt").writeText(stats.joinToString("\n"))
+    }
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
 
     private fun screen(id: String, block: () -> Unit) {
         val intent = Intent(context, MainActivity::class.java).putExtra("screen", id).putExtra("frame", false)

@@ -175,6 +175,9 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
         LocalClock provides container.clock,
         LocalAvatarTones provides container::avatarTone,
         LocalReduceTransparency provides (appearance.reduceTransparency || forceMatte),
+        app.chatra.core.designsystem.glass.LocalLiquidGlass provides appearance.liquid.takeIf { it.enabled }?.let {
+            app.chatra.core.designsystem.glass.LiquidGlass(it.opacity, it.refraction, it.blur, it.dispersion, it.simple)
+        },
     ) {
         val screenBackdrop = rememberBackdrop()
         val listStates = remember { mutableMapOf<Tab, LazyListState>() }

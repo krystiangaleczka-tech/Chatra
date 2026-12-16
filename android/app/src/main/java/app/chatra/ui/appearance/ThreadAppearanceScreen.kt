@@ -66,19 +66,22 @@ fun ThreadAppearanceScreen(id: ConversationId, onBack: () -> Unit) {
     LaunchedEffect(container.clock) {
         while (true) { now = container.clock.now().toEpochMilli(); delay(30_000) }
     }
+    suspend fun attempt(action: suspend () -> Unit) {
+        try { action() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { error = "Nie udało się zapisać ustawienia. Spróbuj ponownie." }
+    }
     fun change(action: suspend () -> Unit) {
         if (busy) return
         busy = true
         error = null
-        scope.launch {
-            try { action() }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { error = "Nie udało się zapisać ustawienia. Spróbuj ponownie." }
-            finally { busy = false }
-        }
+        scope.launch { try { attempt(action) } finally { busy = false } }
     }
-    fun update(transform: (AppearanceOverride) -> AppearanceOverride) = change {
-        store.update { values -> values + (id.value to transform(values[id.value] ?: AppearanceOverride())) }
+    // Próbki zapisują się bez blokady: każde stuknięcie od razu trafia do magazynu, który szereguje
+    // zmiany (DataStore edit), więc szybkie stuknięcia po kolei nie giną — wygrywa ostatnie.
+    fun update(transform: (AppearanceOverride) -> AppearanceOverride) {
+        error = null
+        scope.launch { attempt { store.update { values -> values + (id.value to transform(values[id.value] ?: AppearanceOverride())) } } }
     }
     val photoAvailable by produceState<Boolean?>(null, style.backgroundPhoto) {
         value = style.backgroundPhoto?.let { container.media.preview(it) != null }
@@ -111,7 +114,7 @@ fun ThreadAppearanceScreen(id: ConversationId, onBack: () -> Unit) {
                 val themes = ThemeComposition.entries.filter { pro || !it.pro }
                 OptionBlock("Kompozycja", first = true) {
                     Swatches("Kompozycja rozmowy", listOf(Swatch("Globalna", null, ChatraIcons.Sliders, style.composition == null) { update { it.copy(composition = null) } }) +
-                        themes.map { item -> Swatch(item.label, compositionBrush(item), null, style.composition == item) { update { it.copy(composition = item) } } }, enabled = !busy)
+                        themes.map { item -> Swatch(item.label, compositionBrush(item), null, style.composition == item) { update { it.copy(composition = item) } } })
                 }
                 OptionBlock("Tryb") {
                     val light = Color(0xFFF7F8FC); val dark = Color(0xFF1A1F2E)
@@ -120,13 +123,13 @@ fun ThreadAppearanceScreen(id: ConversationId, onBack: () -> Unit) {
                         Swatch("Jasny", Brush.linearGradient(listOf(light, light)), null, style.mode == ThemeMode.Light) { update { it.copy(mode = ThemeMode.Light) } },
                         Swatch("Ciemny", Brush.linearGradient(listOf(dark, dark)), null, style.mode == ThemeMode.Dark) { update { it.copy(mode = ThemeMode.Dark) } },
                         Swatch("Auto", Brush.horizontalGradient(0f to light, .5f to light, .5f to dark, 1f to dark), null, style.mode == ThemeMode.Auto) { update { it.copy(mode = ThemeMode.Auto) } },
-                    ), enabled = !busy)
+                    ))
                 }
                 OptionBlock("Tło") {
                     val solid = listOf(ConversationBackground.Neutral, ConversationBackground.Blue, ConversationBackground.Rose)
                     Swatches("Tło rozmowy", listOf(Swatch("Globalne", null, ChatraIcons.Sliders, style.background == null) { update { it.copy(background = null, backgroundPhoto = null) } }) +
                         solid.map { item -> Swatch(item.label(), Brush.linearGradient(listOf(item.color(tokens), item.color(tokens))), null, style.background == item) { update { it.copy(background = item, backgroundPhoto = null) } } } +
-                        Swatch("Zdjęcie", null, ChatraIcons.Photo, style.background == ConversationBackground.Photo, onClick = pick), enabled = !busy)
+                        Swatch("Zdjęcie", null, ChatraIcons.Photo, style.background == ConversationBackground.Photo, onClick = pick))
                     if (style.background == ConversationBackground.Photo && photoAvailable == false) BasicText(
                         "Zdjęcie tła jest niedostępne. Wybierz je ponownie.", Modifier.padding(top = 8.dp), style = chatraText(14f, color = ChatraColors.ErrorText),
                     )
@@ -139,10 +142,10 @@ fun ThreadAppearanceScreen(id: ConversationId, onBack: () -> Unit) {
                         ConversationAccent.entries.map { item ->
                             val color = Color(item.argb)
                             Swatch(item.label(), Brush.linearGradient(listOf(color, color)), null, style.accent == item, check = true) { update { it.copy(accent = item) } }
-                        }, enabled = !busy)
+                        })
                 }
                 OptionBlock("Dymki", last = true) {
-                    BubbleChoices(style.bubbles, enabled = !busy) { choice -> update { it.copy(bubbles = choice) } }
+                    BubbleChoices(style.bubbles) { choice -> update { it.copy(bubbles = choice) } }
                 }
             }
             val notificationsOn = !notifications.muted(id.value, now)
@@ -173,12 +176,12 @@ private fun OptionBlock(title: String, first: Boolean = false, last: Boolean = f
 
 /** Okrągłe próbki z podpisem; wybrana ma pierścień akcentu. Rząd ma najwyżej pięć pozycji. */
 @Composable
-private fun Swatches(label: String, items: List<Swatch>, enabled: Boolean) {
+private fun Swatches(label: String, items: List<Swatch>) {
     val columns = if (LocalDensity.current.fontScale > 1.3f) 4 else 5
     Column(Modifier.fillMaxWidth().semantics { contentDescription = label; selectableGroup() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
-                row.forEach { item -> SwatchItem(item, enabled, Modifier.weight(1f)) }
+                row.forEach { item -> SwatchItem(item, Modifier.weight(1f)) }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -186,10 +189,10 @@ private fun Swatches(label: String, items: List<Swatch>, enabled: Boolean) {
 }
 
 @Composable
-private fun SwatchItem(item: Swatch, enabled: Boolean, modifier: Modifier) {
+private fun SwatchItem(item: Swatch, modifier: Modifier) {
     Column(
         modifier.heightIn(min = 76.dp).clip(RoundedCornerShape(16.dp))
-            .selectable(item.selected, enabled = enabled, role = Role.RadioButton, onClick = item.onClick)
+            .selectable(item.selected, role = Role.RadioButton, onClick = item.onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -211,7 +214,7 @@ private fun SwatchItem(item: Swatch, enabled: Boolean, modifier: Modifier) {
 
 /** Kształt dymka pokazany wprost: globalny, zaokrąglony, łagodny prostokąt. */
 @Composable
-private fun BubbleChoices(selected: BubbleStyle?, enabled: Boolean, onSelect: (BubbleStyle?) -> Unit) {
+private fun BubbleChoices(selected: BubbleStyle?, onSelect: (BubbleStyle?) -> Unit) {
     val options = listOf<BubbleStyle?>(null) + BubbleStyle.entries
     Row(Modifier.fillMaxWidth().semantics { contentDescription = "Dymki rozmowy"; selectableGroup() }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
@@ -221,7 +224,7 @@ private fun BubbleChoices(selected: BubbleStyle?, enabled: Boolean, onSelect: (B
                 Modifier.weight(1f).heightIn(min = 84.dp).clip(shape)
                     .background(ChatraColors.white(if (active) .9f else .45f))
                     .border(if (active) 2.dp else cssBorder(), if (active) ChatraColors.Accent else ChatraColors.ink(.1f), shape)
-                    .selectable(active, enabled = enabled, role = Role.RadioButton) { onSelect(option) }
+                    .selectable(active, role = Role.RadioButton) { onSelect(option) }
                     .padding(horizontal = 6.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),

@@ -20,7 +20,7 @@ class PreferencesPersistenceTest {
         try {
             fun store() = DataStorePreferences(context, scope, "qa", PreferenceDataStoreFactory.create(scope = scope) { file })
             var prefs = store()
-            val appearance = AppearancePrefs(Composition.Graphite, ThemeMode.Auto, Density.Compact, 7, true, true)
+            val appearance = AppearancePrefs(Composition.Graphite, ThemeMode.Auto, Density.Compact, 7, true, true, LiquidGlassPrefs(true, .1f, .2f, .3f, .4f, true))
             val sending = SendingPrefs(SubscriptionId(17), 10, false, MediaVariant.NoLocationCopy, "QA SIM", false)
             val overrides = mapOf(
                 "thread-a" to AppearanceOverride(composition = Composition.Mist, background = ConversationBackground.Photo,

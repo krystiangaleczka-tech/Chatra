@@ -1,0 +1,65 @@
+package app.chatra.ui
+
+import android.app.KeyguardManager
+import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import app.chatra.ChatraApplication
+import app.chatra.MainActivity
+import app.chatra.core.designsystem.glass.liquidGlassSupported
+import app.chatra.core.model.LiquidGlassPrefs
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeFalse
+import org.junit.Rule
+import org.junit.Test
+
+class LiquidGlassUiTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    /**
+     * Przełącznik, suwak, tryb prosty i reset zapisują się w ustawieniach wyglądu, a skrzynka i rozmowa
+     * rysują się z włączonym szkłem (kompilacja shaderów AGSL następuje przy pierwszym rysowaniu).
+     */
+    @Test fun liquidGlassSettingsPersistAndScreensRender() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeFalse("Unlock A15 before appearance UI regression", context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
+        val store = (context.applicationContext as ChatraApplication).container(false).appearance
+        val original = store.value.value
+        fun liquid() = store.value.value.liquid
+        try {
+            runBlocking { store.update { it.copy(liquid = LiquidGlassPrefs()) } }
+            launch("S09") {
+                if (!liquidGlassSupported()) {
+                    compose.onNodeWithText("Wymaga Androida 13 lub nowszego").performScrollTo().assertExists()
+                    return@launch
+                }
+                compose.onNodeWithContentDescription("Liquid Glass (test)").performScrollTo().assertIsOff().performClick()
+                compose.waitUntil(5_000) { liquid().enabled }
+                compose.onNodeWithContentDescription("Krycie szkła").performScrollTo().assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "36%"))
+                compose.onNodeWithContentDescription("Soczewka szkła. Przeciągnij, by przesunąć.").assertExists()
+                compose.onNodeWithContentDescription("Załamanie światła").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(50f) }
+                compose.waitUntil(5_000) { liquid().refraction == .5f }
+                compose.onNodeWithContentDescription("Proste szkło").performScrollTo().performClick()
+                compose.waitUntil(5_000) { liquid().simple }
+                compose.onNodeWithContentDescription("Załamanie światła").assertIsNotEnabled()
+                compose.onNodeWithText("Przywróć ustawienia szkła").performScrollTo().performClick()
+                compose.waitUntil(5_000) { liquid().refraction == LiquidGlassPrefs().refraction }
+                compose.runOnIdle { assertEquals(LiquidGlassPrefs(enabled = true, simple = true), liquid()) }
+            }
+            if (!liquidGlassSupported()) return
+            runBlocking { store.update { it.copy(liquid = LiquidGlassPrefs(enabled = true)) } }
+            launch("S02") { compose.onNodeWithText("Mama", substring = true).assertExists() }
+            launch("S03") { compose.onNodeWithContentDescription("Szczegóły rozmowy").assertExists() }
+        } finally { runBlocking { store.update { original } } }
+    }
+
+    private fun launch(screen: String, block: () -> Unit) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(context, MainActivity::class.java).putExtra("screen", screen).putExtra("frame", false)
+        ActivityScenario.launch<MainActivity>(intent).use { compose.waitForIdle(); block() }
+    }
+}

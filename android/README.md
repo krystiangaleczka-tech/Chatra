@@ -73,6 +73,10 @@ Zobacz [ADR-001](../docs/implementacja_android/adr/ADR-001_Provider_i_Room.md): 
 
 Inter 4.001 (OFL, `core/designsystem/INTER_OFL.txt`) w wagach 400–700, ten sam build co web font w pakiecie referencyjnym (G01).
 
+## Liquid Glass (test)
+
+Opcja w Ustawienia → Wygląd (Android 13+). SDF zaokrąglonego prostokąta w `core/designsystem/.../glass/LiquidGlass.kt` pochodzi z [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache 2.0, `core/designsystem/LIQUID_GLASS_APACHE_LICENSE.txt`). Model światła napisano od nowa na wzór LiquidGlassKit (bez licencji, więc bez kopiowania kodu), a suwaki na wzór liquid-glass-react (MIT).
+
 ## CH019–CH021
 
 S10 pokazuje podsumowania z preferencji, aktywnych kart i liczników porządku.

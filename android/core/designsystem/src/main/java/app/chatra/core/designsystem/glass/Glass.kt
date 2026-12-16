@@ -3,17 +3,20 @@ package app.chatra.core.designsystem.glass
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawOutline
@@ -42,6 +45,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -64,26 +68,31 @@ data class GlassStyle(
  * Szkło nad [backdrop]: scena → fragment pod panelem → rozmycie i saturacja → maska kształtu →
  * gradient powierzchni → refleks → obramowanie → ostra treść. Treść nie jest rozmywana.
  * Przy [matte] (ograniczenie przezroczystości) rysowana jest tylko nieprzezroczysta powierzchnia.
+ * [liquid] (test, Android 13+): soczewka załamująca światło na krawędziach po rozmyciu, odblask krawędzi
+ * oraz krycie i rozmycie skalowane suwakami; dla kształtów spoza CornerBasedShape tylko krycie i rozmycie.
  */
 fun Modifier.glass(
     backdrop: Backdrop?,
     shape: Shape,
     style: GlassStyle,
     matte: Boolean = false,
-): Modifier = this then GlassElement(backdrop, shape, style, matte)
+    liquid: LiquidGlass? = null,
+): Modifier = this then GlassElement(backdrop, shape, style, matte, liquid)
 
 private data class GlassElement(
     val backdrop: Backdrop?,
     val shape: Shape,
     val style: GlassStyle,
     val matte: Boolean,
+    val liquid: LiquidGlass?,
 ) : ModifierNodeElement<GlassNode>() {
-    override fun create() = GlassNode(backdrop, shape, style, matte)
+    override fun create() = GlassNode(backdrop, shape, style, matte, liquid)
     override fun update(node: GlassNode) {
         node.backdrop = backdrop
         node.shape = shape
         node.style = style
         node.matte = matte
+        node.liquid = liquid
         node.invalidateDraw()
     }
     override fun InspectorInfo.inspectableProperties() {
@@ -96,6 +105,7 @@ private class GlassNode(
     var shape: Shape,
     var style: GlassStyle,
     var matte: Boolean,
+    var liquid: LiquidGlass?,
 ) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode, CompositionLocalConsumerModifierNode {
 
     private var blurLayer: GraphicsLayer? = null
@@ -108,7 +118,7 @@ private class GlassNode(
      */
     private var shiftLayer: GraphicsLayer? = null
     private var position = Offset.Unspecified
-    private var effectFor: Triple<Float, Float, Float>? = null
+    private var effectFor: EffectKey? = null
 
     /** Ostatnio nagrana warstwa rozmycia (scena, rozmiar, skala, zapas); położenie nie należy do klucza. */
     private var recordedFor: RecordKey? = null
@@ -158,31 +168,63 @@ private class GlassNode(
         val source = backdrop
         val layer = blurLayer
         val shift = shiftLayer
+        val tuning = liquid?.takeIf { !matte && liquidGlassSupported() }
+        val radii = tuning?.let { cornerRadii(shape, size, layoutDirection, this) }
         if (!matte && source != null && layer != null && shift != null && source.recorded &&
             source.positionInRoot.isSpecified && position.isSpecified
         ) {
-            drawBackdrop(source, layer, shift, path)
+            drawBackdrop(source, layer, shift, path, tuning, radii)
         }
-        val surface = if (matte) style.copy(from = style.from.copy(alpha = 1f), to = style.to.copy(alpha = 1f)) else style
+        val surface = when {
+            matte -> style.copy(from = style.from.copy(alpha = 1f), to = style.to.copy(alpha = 1f))
+            tuning != null -> style.copy(
+                from = style.from.copy(alpha = (style.from.alpha * tuning.fillScale).coerceAtMost(1f)),
+                to = style.to.copy(alpha = (style.to.alpha * tuning.fillScale).coerceAtMost(1f)),
+            )
+            else -> style
+        }
         drawOutline(outline, cssLinearGradient(surface.angleDegrees, size, surface.from, surface.to))
+        if (radii != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Odblask krawędzi w pełnej rozdzielczości; pas najwyżej 16 dp, w małych kontrolkach do środka.
+            val rim = min(16.dp.toPx(), size.minDimension / 2f)
+            clipPath(path) { drawRect(ShaderBrush(LiquidShaders.highlight(size, radii, rim)), blendMode = BlendMode.Plus) }
+        }
         drawTopHighlight(path)
         val stroke = style.borderWidth.toPx()
         clipPath(path) { drawOutline(outline, style.border, style = Stroke(width = stroke * 2)) }
         drawContent()
     }
 
-    private fun DrawScope.drawBackdrop(source: Backdrop, layer: GraphicsLayer, shift: GraphicsLayer, clip: Path) {
-        val sigma = style.blur.toPx()
+    private fun DrawScope.drawBackdrop(
+        source: Backdrop,
+        layer: GraphicsLayer,
+        shift: GraphicsLayer,
+        clip: Path,
+        tuning: LiquidGlass?,
+        radii: CornerRadii?,
+    ) {
+        val sigma = style.blur.toPx() * (tuning?.blurScale ?: 1f)
         val margin = ceil(sigma * 3f)
         // Scena próbkowana w obniżonej rozdzielczości: przy σ 28–40 dp (≈ 100–140 px) rozmycie i tak usuwa
         // szczegóły, a warstwa zajmuje 1/16 pamięci i pracy GPU (CH003). Po rozmyciu skalowana z powrotem.
         val k = downsample(sigma)
-        val key = Triple(sigma, style.saturation, k)
+        // Soczewka Liquid Glass liczona na tej samej (zmniejszonej) warstwie, po rozmyciu: kilka próbek na
+        // piksel warstwy zamiast osobnego przebiegu w pełnej rozdzielczości. Pas krawędzi do 24 dp.
+        val lens = if (tuning != null && radii != null && tuning.lens) {
+            val thickness = min(24.dp.toPx(), size.minDimension / 2f)
+            LensKey(size.width, size.height, radii, thickness, thickness * tuning.refraction, .35f * tuning.dispersion.coerceIn(0f, 1f))
+        } else null
+        val key = EffectKey(sigma, style.saturation, k, lens)
         if (effectFor != key) {
             val r = sigmaToRadius(sigma * k)
-            layer.renderEffect = RenderEffect.createColorFilterEffect(
+            val blur = RenderEffect.createColorFilterEffect(
                 ColorMatrixColorFilter(ColorMatrix().apply { setToSaturation(style.saturation) }.values),
                 RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP),
+            )
+            layer.renderEffect = (
+                if (lens != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    RenderEffect.createChainEffect(LiquidShaders.lens(lens, margin, k), blur)
+                } else blur
             ).asComposeRenderEffect()
             effectFor = key
         }
@@ -221,6 +263,8 @@ private class GlassNode(
         }
     }
 }
+
+private data class EffectKey(val sigma: Float, val saturation: Float, val scale: Float, val lens: LensKey?)
 
 private data class RecordKey(val source: Backdrop, val sourceSize: IntSize, val size: IntSize, val scale: Float, val margin: Float)
 

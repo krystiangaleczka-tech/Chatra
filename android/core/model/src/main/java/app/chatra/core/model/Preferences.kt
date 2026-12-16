@@ -21,6 +21,8 @@ data class AppearancePrefs(
     val textStep: Int = 4,
     val reduceTransparency: Boolean = false,
     val increaseContrast: Boolean = false,
+    /** Eksperymentalne szkło „Liquid Glass”; domyślnie wyłączone. */
+    val liquid: LiquidGlassPrefs = LiquidGlassPrefs(),
 ) {
     val textScale: Float get() = TEXT_SCALES[(textStep - 1).coerceIn(0, 6)]
 
@@ -29,6 +31,23 @@ data class AppearancePrefs(
         val TEXT_SCALES = floatArrayOf(0.85f, 0.90f, 0.95f, 1.00f, 1.10f, 1.20f, 1.30f)
         val Default = AppearancePrefs()
     }
+}
+
+/**
+ * Test „Liquid Glass”: załamanie i rozszczepienie światła na krawędziach szklanych paneli (Android 13+).
+ * Suwaki 0–1; wartości domyślne jak na wzorcowym zrzucie (36 / 86 / 64 / 57 %).
+ * [simple] zostawia rozmycie i odblask, bez załamania i rozszczepienia.
+ */
+data class LiquidGlassPrefs(
+    val enabled: Boolean = false,
+    val opacity: Float = .36f,
+    val refraction: Float = .86f,
+    val blur: Float = .64f,
+    val dispersion: Float = .57f,
+    val simple: Boolean = false,
+) {
+    /** Suwaki wracają do wartości domyślnych; włączenie i tryb prosty zostają. */
+    fun resetSliders(): LiquidGlassPrefs = LiquidGlassPrefs(enabled = enabled, simple = simple)
 }
 
 data class SendingPrefs(
