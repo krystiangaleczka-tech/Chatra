@@ -28,6 +28,12 @@ class PlatformScheduleAlarms(private val context: Context) : ScheduleAlarms {
             .setData(Uri.Builder().scheme("chatra-schedule").authority("due").appendPath(row.id).appendPath(row.version.toString()).appendPath(row.token).build())
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE)
     }
+    /**
+     * Po dostarczeniu jednorazowego alarmu system może w każdej chwili zwolnić jego PendingIntent, a callback
+     * czeka wtedy jeszcze w WorkManagerze. Ten sam worker tworzy kontener, którego startowe `reconcile` nie może
+     * uznać takiego alarmu za skasowany. Wymuszone zatrzymanie przed terminem kasuje PendingIntent i nie zostawia pracy.
+     */
+    override fun hasPending(row: ScheduledRow) = pending(row, false) != null || dueWorkActive(context, row.id, row.version)
     override fun register(row: ScheduledRow) {
         check(manager.canScheduleExactAlarms()) { "Brak dostępu do dokładnych alarmów." }
         manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, row.instant, requireNotNull(pending(row, true)))
@@ -61,6 +67,13 @@ class PlatformScheduleNotice(private val context: Context) : ScheduleNotice {
     }
 }
 
+internal fun scheduleDueWork(id: String, version: Int) = "schedule-due:$id:$version"
+
+/** Błąd odczytu WorkManagera daje `false`, czyli decyzję użytkownika zamiast cichego wysłania. */
+internal fun dueWorkActive(context: Context, id: String, version: Int): Boolean = runCatching {
+    WorkManager.getInstance(context).getWorkInfosForUniqueWork(scheduleDueWork(id, version)).get().any { !it.state.isFinished }
+}.getOrDefault(false)
+
 class ScheduleDueReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val uri = intent.data ?: return
@@ -68,7 +81,7 @@ class ScheduleDueReceiver : BroadcastReceiver() {
         val path = uri.pathSegments
         if (path.size != 3 || runCatching { java.util.UUID.fromString(path[0]); java.util.UUID.fromString(path[2]) }.isFailure) return
         val version = path[1].toIntOrNull()?.takeIf { it >= 0 } ?: return
-        WorkManager.getInstance(context).enqueueUniqueWork("schedule-due:${path[0]}:$version", ExistingWorkPolicy.KEEP,
+        WorkManager.getInstance(context).enqueueUniqueWork(scheduleDueWork(path[0], version), ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<ScheduleDueWorker>().setInputData(workDataOf("id" to path[0], "version" to version, "token" to path[2]))
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build())
     }

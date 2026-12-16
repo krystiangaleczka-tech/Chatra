@@ -35,6 +35,20 @@ class UnreadAnchorTest {
         assertEquals(UnreadAnchor.At(loaded[0].ref, 2), unreadAnchor(loaded, 5, hasOlder = true, pagesLoaded = MaxUnreadPages))
     }
 
+    @Test fun manualUnreadAnchorsOnLatestIncomingWithoutLoadingOlderPages() {
+        val loaded = listOf(message(1, true), message(2, true), message(3, true, Direction.Outgoing))
+        assertEquals(UnreadAnchor.At(loaded[1].ref, 1), unreadAnchor(loaded, 1, hasOlder = true, pagesLoaded = 0, marked = true))
+        // Bez przychodzących nie ma nad czym postawić separatora.
+        assertEquals(UnreadAnchor.None, unreadAnchor(listOf(message(3, true, Direction.Outgoing)), 1, hasOlder = false, pagesLoaded = 0, marked = true))
+    }
+
+    @Test fun manualUnreadKeepsRealUnreadMessagesFirst() {
+        val loaded = listOf(message(1, true), message(2, false), message(3, true))
+        assertEquals(UnreadAnchor.At(loaded[1].ref, 1), unreadAnchor(loaded, 1, hasOlder = true, pagesLoaded = 0, marked = true))
+        // Licznik większy niż 1 oznacza prawdziwe starsze nieprzeczytane, więc dociąganie zostaje.
+        assertEquals(UnreadAnchor.LoadOlder, unreadAnchor(listOf(message(5, true)), 3, hasOlder = true, pagesLoaded = 0, marked = true))
+    }
+
     @Test fun polishPluralsForUnreadCount() {
         assertEquals("1 nieprzeczytana", unreadLabel(1))
         assertEquals("3 nieprzeczytane", unreadLabel(3))

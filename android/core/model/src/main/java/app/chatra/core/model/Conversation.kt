@@ -18,6 +18,11 @@ data class ConversationSummary(
     val blocked: Boolean = false,
     /** Odbiorca ma Chatrę i przyjmuje HD (wynik rejestru HD, CH047). */
     val hdCapable: Boolean = false,
+    /**
+     * Ręczne „nieprzeczytane” (CH070). To lokalna flaga Chatry: provider SMS się nie zmienia,
+     * więc [unreadCount] wynosi wtedy co najmniej 1, choć żadna wiadomość nie musi być nieprzeczytana.
+     */
+    val markedUnread: Boolean = false,
 ) {
     val isUnread: Boolean get() = unreadCount > 0
     val isUnknownSender: Boolean get() = Tag.UnknownNumber in tags

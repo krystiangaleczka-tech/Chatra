@@ -32,6 +32,7 @@ W PDF uzupełnienie zaczyna się na stronie 24.
 
 ## Dokumentacja implementacji Android
 
+- [Przegląd otwartych PR Codex #19–#27 i przeniesione poprawki (8.12.2026)](docs/implementacja_android/Przeglad_PR_Codex_19-27.md)
 - [CH066–CH072 — galeria, kolaże, wygląd rozmowy, gesty skrzynki, nieprzeczytane, eksport i skrót, ikona, backend na Cloudflare](docs/implementacja_android/CH066_CH072_Wdrozenie_i_weryfikacja.md)
 - [Hosting backendu HD i dystrybucja (rozpoznanie 3.12.2026)](docs/implementacja_android/Hosting_i_dystrybucja.md), [wdrożenie na Cloudflare Workers](backend/worker/README.md)
 - [CH072 — TelephonyMessagingKit i alternatywny transport Androida](docs/implementacja_android/CH072_TelephonyMessagingKit_i_AMTS.md)

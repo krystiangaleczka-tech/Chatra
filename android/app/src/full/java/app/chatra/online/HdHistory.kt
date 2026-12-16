@@ -50,13 +50,15 @@ internal class HdHistory(
         }
     }.flowOn(Dispatchers.IO)
 
-    override fun conversation(id: ConversationId): Flow<ConversationSummary?> = combine(base.conversation(id), db.hd().visible()) { summary, rows ->
-        if (!allowed()) null else summary?.let { merge(it, rows.filter { r -> r.conversationId == id.value }) }
-    }.flowOn(Dispatchers.IO)
+    override fun conversation(id: ConversationId): Flow<ConversationSummary?> =
+        combine(base.conversation(id), db.hd().observeConversation(id.value).distinctUntilChanged()) { summary, rows ->
+            if (!allowed()) null else summary?.let { merge(it, rows) }
+        }.flowOn(Dispatchers.IO)
 
-    override fun messages(id: ConversationId): Flow<List<Message>> = combine(base.messages(id), db.hd().visible()) { messages, all ->
+    override fun messages(id: ConversationId): Flow<List<Message>> =
+        combine(base.messages(id), db.hd().observeConversation(id.value).distinctUntilChanged()) { messages, rows ->
         if (!allowed()) emptyList() else {
-            val hd = all.filter { it.conversationId == id.value }.map { row ->
+            val hd = rows.map { row ->
                 val files = JSONArray(row.manifest)
                 val local = HdMailbox.ids(row.localFiles).mapNotNull { media.preview(it) }
                 Message(MessageRef.Hd(row.id), id, if (row.incoming) Direction.Incoming else Direction.Outgoing,

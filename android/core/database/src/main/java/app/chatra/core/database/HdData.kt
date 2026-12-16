@@ -26,13 +26,16 @@ data class HdRecord(
     @Query("SELECT * FROM HdRecord WHERE id=:id") suspend fun get(id: String): HdRecord?
     @Query("SELECT * FROM HdRecord WHERE conversationId=:id AND NOT EXISTS(SELECT 1 FROM TrashHdRef t WHERE t.id=HdRecord.id)")
     suspend fun snapshot(id: String): List<HdRecord>
+    /** Rekordy jednej rozmowy; postęp pobierania w innej rozmowie nie przelicza tej historii (z distinctUntilChanged). */
+    @Query("SELECT * FROM HdRecord WHERE conversationId=:id AND NOT EXISTS(SELECT 1 FROM TrashHdRef t WHERE t.id=HdRecord.id) ORDER BY id")
+    fun observeConversation(id: String): Flow<List<HdRecord>>
     @Query("SELECT * FROM HdRecord WHERE state IN ('QUEUED','DOWNLOADING','RECEIPT')") suspend fun pending(): List<HdRecord>
     @Query("SELECT COUNT(*) FROM HdDismissed WHERE id=:id") suspend fun dismissed(id: String): Int
     @Upsert suspend fun put(row: HdRecord)
     @Query("SELECT cursor FROM HdCursor WHERE owner=:owner") suspend fun cursor(owner: String): String?
     @Upsert suspend fun cursor(row: HdCursor)
     @Query("UPDATE HdRecord SET read=1 WHERE conversationId=:id") suspend fun read(id: String)
-    @Query("UPDATE HdRecord SET read=1 WHERE id IN (:ids) AND conversationId=:conversation") suspend fun shown(conversation: String, ids: List<String>)
+    @Query("UPDATE HdRecord SET read=1 WHERE id IN (:ids) AND conversationId=:conversation AND incoming=1 AND NOT EXISTS (SELECT 1 FROM TrashHdRef t WHERE t.id=HdRecord.id)") suspend fun shown(conversation: String, ids: List<String>)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun hide(rows: List<TrashHdRef>)
     @Query("SELECT id FROM TrashHdRef WHERE entryId=:entry") suspend fun hidden(entry: String): List<String>
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun dismiss(row: HdDismissed)

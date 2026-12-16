@@ -16,6 +16,8 @@ import java.util.UUID
 interface ScheduleAlarms {
     fun boot(): Int = 0
     fun available(): Boolean
+    /** Czy systemowy alarm tego wiersza nadal istnieje (wymuszone zatrzymanie kasuje alarmy, a Room tego nie wie). */
+    fun hasPending(row: ScheduledRow): Boolean
     fun register(row: ScheduledRow)
     fun cancel(row: ScheduledRow)
 }
@@ -219,13 +221,25 @@ class PersistentSchedules(private val db: ChatraDatabase, private val queue: Per
                     continue
                 }
                 if (op.state !in listOf("SCHEDULED", "MISSED_NEEDS_DECISION")) continue
-                if (clock.now().isBefore(Instant.ofEpochMilli(row.instant))) {
+                val now = clock.now()
+                if (now.isBefore(Instant.ofEpochMilli(row.instant))) {
                     if (op.state == "SCHEDULED") register(row)
-                } else if ((row.policy == LatenessPolicy.SendWithinHour.name || row.registered && row.boot == alarms.boot() && !reason.contains("BOOT", true)) && row.model().decide(clock.now()) is DueDecision.Send && conditions.problem(SubscriptionId(op.subscriptionId)) == null && alarms.available()) {
+                    continue
+                }
+                val withinWindow = row.model().decide(now) is DueDecision.Send &&
+                    conditions.problem(SubscriptionId(op.subscriptionId)) == null && alarms.available()
+                if (withinWindow && row.policy == LatenessPolicy.SendWithinHour.name) {
                     // The actual worker checks the deadline again, rather than trusting this wake-up.
                     if (op.state == "MISSED_NEEDS_DECISION") dao.transition(op.id, op.state, op.version, "SCHEDULED")
                     due += row
-                } else missed(row, "Termin minął lub zmieniły się warunki. Wybierz dalsze działanie.")
+                    continue
+                }
+                // „Pytaj” korzysta z tolerancji alarmu tylko wtedy, gdy przyjdzie jego własny callback.
+                // Zapis „zarejestrowany” w Room przeżywa wymuszone zatrzymanie, choć systemowy alarm już nie istnieje:
+                // wtedy wysłanie po cichu przy następnym uruchomieniu łamałoby wybór użytkownika.
+                if (withinWindow && op.state == "SCHEDULED" && row.registered && row.boot == alarms.boot() &&
+                    !reason.contains("BOOT", true) && alarms.hasPending(row)) continue
+                missed(row, "Termin minął lub zmieniły się warunki. Wybierz dalsze działanie.")
             }
         }
         due.forEach { fire(ScheduleId(it.id), it.version, it.token) }

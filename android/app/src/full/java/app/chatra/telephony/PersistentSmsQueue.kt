@@ -37,7 +37,7 @@ private class AndroidSmsTime(private val context: Context) : SmsQueueTime {
 
 class PersistentSmsQueue(
     private val context: Context, private val db: ChatraDatabase, private val platform: SmsRoleGate,
-    private val history: SystemHistory, private val sims: SimRepository, private val text: PlatformSmsText,
+    private val history: SystemHistory, private val text: PlatformSmsText,
     private val drafts: RoomDrafts,
     private val transport: SmsTransport = NativeSmsTransport(text),
     private val work: SmsWork = PlatformSmsWork(context),
@@ -49,10 +49,16 @@ class PersistentSmsQueue(
     private val dao = db.dao()
     private val startup = CoroutineScope(SupervisorJob() + Dispatchers.IO).async(start = CoroutineStart.LAZY) { recover() }
     suspend fun awaitReady() { startup.await() }
-    internal suspend fun requireSim(id: SubscriptionId) {
+    /**
+     * Kartę czyta prosto z systemu. Wcześniej etykietę brał z migawki [SimRepository], która w workerze
+     * po restarcie lub zaraz po zmianie kart mogła być jeszcze pusta: sprawdzenie przechodziło,
+     * a `first { … }` kończyło się wyjątkiem.
+     */
+    private fun requireSim(id: SubscriptionId): SimCard {
         check(context.smsSend(platform) && context.smsRead(platform)) { "Brak roli SMS lub uprawnienia." }
         check(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) { "Brak dostępu do kart SIM." }
-        check(context.getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList.orEmpty().any { it.subscriptionId == id.value }) { "Karta SIM jest niedostępna. Wybierz ją ponownie." }
+        return checkNotNull(context.getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList.orEmpty()
+            .firstOrNull { it.subscriptionId == id.value }) { "Karta SIM jest niedostępna. Wybierz ją ponownie." }.toSimCard()
     }
     private suspend fun certainFailures(id: String): List<OutgoingRecipient> {
         val attempts = dao.attempts(id)
@@ -84,8 +90,7 @@ class PersistentSmsQueue(
         if (MmsEngine.isMms(draft)) requireNotNull(mms) { "MMS jest niedostępny." }.validate(draft)
         require(undoSeconds in SendingPrefs.UNDO_OPTIONS)
         val sim = requireNotNull(draft.subscriptionId)
-        requireSim(sim)
-        val card = sims.cards().first().first { it.id == sim }
+        val card = requireSim(sim)
         val unique = draft.recipients.distinctBy { recipientKey(it.raw) }
         val group = if (draft.recipientMode == RecipientMode.GroupMms) history.conversationFor(unique) else null
         val recipients = unique.map { it to (group ?: history.conversationFor(listOf(it))) }
@@ -110,8 +115,7 @@ class PersistentSmsQueue(
         OperationId(id)
     }
     internal suspend fun activateScheduled(row: OutgoingOperation, sim: SubscriptionId): Boolean {
-        requireSim(sim)
-        val card = sims.cards().first().first { it.id == sim }
+        val card = requireSim(sim)
         if (db.schedules().activate(row.id, row.version, time.wall(), time.elapsed(), time.boot(), sim.value, card.label) != 1) return false
         dao.recipients(row.id).forEach { dao.recipient(it.copy(state = "PENDING_UNDO")) }
         return true
@@ -164,8 +168,7 @@ class PersistentSmsQueue(
     override suspend fun retry(id: OperationId, sim: SubscriptionId): Boolean = withContext(Dispatchers.IO) {
         awaitReady()
         reconcile(id)
-        requireSim(sim)
-        val card = sims.cards().first().first { it.id == sim }
+        val card = requireSim(sim)
         val child = db.withTransaction {
             val row = dao.operation(id.value) ?: return@withTransaction null
             if (row.state !in listOf("FAILED", "PARTIALLY_SENT") || dao.retryChild(row.id) != null) return@withTransaction null
