@@ -191,15 +191,11 @@ class NewScreensCaptureTest {
         } finally { runBlocking { store.update { original } } }
     }
 
-    /** Palec przytrzymany na docku i przesunięty z „Zaplanowane” w stronę „Ustawienia”: uniesiona soczewka. */
+    /** Palec przytrzymany na środku zakładki „Zaplanowane”: soczewka uniesiona nad nią. */
     private fun dockLens(name: String) {
         val dock = compose.onNodeWithContentDescription("Główne sekcje")
         // Dock to rząd bez akcji 64 + odstępu 10; środkowa zakładka w połowie pigułki.
-        dock.performTouchInput {
-            val pill = width - (64 + 10).dp.toPx()
-            down(Offset(pill / 2f, centerY))
-            moveBy(Offset(pill / 6f, 0f))
-        }
+        dock.performTouchInput { down(Offset((width - (64 + 10).dp.toPx()) / 2f, centerY)) }
         compose.mainClock.advanceTimeBy(700)
         shot(name, settle = 4_000)
         dock.performTouchInput { cancel() }
