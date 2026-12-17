@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -57,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import app.chatra.core.designsystem.background.Backgrounds
 import app.chatra.core.designsystem.background.CssBackground
 import app.chatra.core.designsystem.background.drawCssBackground
+import app.chatra.core.designsystem.background.drawSilk
+import app.chatra.core.designsystem.background.rememberSilk
 import app.chatra.core.designsystem.component.ChatraSwitch
 import app.chatra.core.designsystem.component.GlassStyles
 import app.chatra.core.designsystem.component.LocalReduceTransparency
@@ -146,6 +149,7 @@ private fun LiquidGlassPrefs.toGlass() = LiquidGlass(opacity, refraction, blur, 
 private fun SampleLens(glass: LiquidGlass, dark: Boolean) {
     val tokens = LocalAppearanceTokens.current
     val wallpaper = if (tokens.dark || tokens.contrast || tokens.composition != "Glass") CssBackground(tokens.background, emptyList()) else Backgrounds.Main
+    val silk = rememberSilk(tokens.dark && !tokens.contrast)
     val backdrop = rememberBackdrop()
     var grid by rememberSaveable { mutableStateOf(false) }
     var position by remember { mutableFloatStateOf(.5f) }
@@ -191,20 +195,24 @@ private fun SampleLens(glass: LiquidGlass, dark: Boolean) {
                 }
             },
     ) {
-        Canvas(Modifier.matchParentSize().backdropSource(backdrop)) { drawSample(grid, wallpaper) }
+        Canvas(Modifier.matchParentSize().backdropSource(backdrop)) { drawSample(grid, wallpaper, silk) }
         Box(Modifier.matchParentSize().glass(backdrop, shape, GlassStyles.Control, liquid = surface))
     }
 }
 
 /** Tekstura podglądu launchera (760 × 208) rozciągnięta na pasek, jak obraz z ContentScale.FillBounds. */
-private fun DrawScope.drawSample(grid: Boolean, wallpaper: CssBackground) {
+private fun DrawScope.drawSample(grid: Boolean, wallpaper: CssBackground, silk: ImageBitmap?) {
     scale(size.width / 760f, size.height / 208f, pivot = Offset.Zero) {
         if (grid) {
             for (row in 0..6) for (col in 0..23) {
                 drawRect(if ((row + col) % 2 == 0) Color(0xFF273354) else Color(0xFFF0F3FF), Offset(32f * col, 32f * row), Size(32f, 32f))
             }
         } else {
-            translate(760f, 0f) { rotate(90f, pivot = Offset.Zero) { drawCssBackground(wallpaper, Size(208f, 760f)) } }
+            translate(760f, 0f) {
+                rotate(90f, pivot = Offset.Zero) {
+                    if (silk != null) drawSilk(silk, Size(208f, 760f)) else drawCssBackground(wallpaper, Size(208f, 760f))
+                }
+            }
             // Linie kalibracyjne należą do tła podglądu, nie do soczewki.
             rotate(-21f, pivot = Offset(380f, 104f)) {
                 for (i in -8..8) {

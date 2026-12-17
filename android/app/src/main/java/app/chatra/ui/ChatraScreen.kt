@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.max
 import app.chatra.ui.appearance.drawConversationPhoto
 import app.chatra.core.designsystem.background.CssBackground
 import app.chatra.core.designsystem.background.drawCssBackground
+import app.chatra.core.designsystem.background.drawSilk
+import app.chatra.core.designsystem.background.rememberSilk
 import app.chatra.core.designsystem.component.ProvideBackdrop
 import app.chatra.core.designsystem.glass.backdropSource
 import app.chatra.core.designsystem.glass.rememberBackdrop
@@ -79,21 +81,29 @@ fun ChatraScreen(
 ) {
     val tokens = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current
     val themedBackground = if (tokens.dark || tokens.contrast || tokens.composition != "Glass") CssBackground(tokens.background, emptyList()) else background
-    val resolvedBackground = app.chatra.ui.appearance.conversationBackground(themedBackground, tokens, app.chatra.ui.appearance.LocalConversationStyle.current)
+    val style = app.chatra.ui.appearance.LocalConversationStyle.current
+    val resolvedBackground = app.chatra.ui.appearance.conversationBackground(themedBackground, tokens, style)
+    // Ciemny motyw: tapeta jedwab z launchera zamiast jednolitego koloru (bez niej przy wysokim kontraście
+    // i przy własnym tle rozmowy).
+    val silk = rememberSilk(tokens.dark && !tokens.contrast && style?.background == null)
     val photo = app.chatra.ui.appearance.rememberConversationPhoto()
     val scene = rememberBackdrop()
     val page = rememberBackdrop()
     // Tło z warstwami radialnymi to kilka pełnoekranowych wypełnień gradientem w każdej klatce, w której
     // przesuwa się treść (na A15 ≈ 2,5 ms GPU na klatkę). Jest statyczne, więc HWUI trzyma je jako gotową
     // teksturę i tylko ją kopiuje. Szkło nadal próbkuje nagranie sceny, nie tę teksturę.
-    val cacheScene = resolvedBackground.layers.isNotEmpty() || photo != null
+    val cacheScene = resolvedBackground.layers.isNotEmpty() || photo != null || silk != null
     Box(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(page)) {
             Box(
                 Modifier.fillMaxSize()
                     .then(if (cacheScene) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier)
                     .backdropSource(scene)
-                    .drawBehind { drawCssBackground(resolvedBackground); drawConversationPhoto(photo, tokens.dark); sceneDecoration() },
+                    .drawBehind {
+                        if (silk != null) drawSilk(silk) else drawCssBackground(resolvedBackground)
+                        drawConversationPhoto(photo, tokens.dark)
+                        sceneDecoration()
+                    },
             )
             ProvideBackdrop(scene) { content() }
         }

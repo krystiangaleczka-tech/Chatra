@@ -183,6 +183,9 @@ class NewScreensCaptureTest {
             // Blok rozmów jak karta liquid-glass-react, w ciemnym motywie.
             runBlocking { store.update { it.copy(mode = ThemeMode.Dark) } }
             screen("S02") { shot("26_liquid_glass_skrzynka_ciemna", settle = 4_000) }
+            // Tapeta jedwab ciemnego motywu także w zwykłym szkle, bez Liquid Glass.
+            runBlocking { store.update { it.copy(liquid = it.liquid.copy(enabled = false)) } }
+            screen("S02") { shot("27_ciemna_tapeta_skrzynka", settle = 4_000) }
         } finally { runBlocking { store.update { original } } }
     }
 

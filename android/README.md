@@ -79,6 +79,8 @@ Opcja w Ustawienia → Wygląd (Android 13+). Optyka szkła (shader, pigment, zm
 
 Blok rozmów w skrzynce jest rysowany jak karta [liquid-glass-react](https://github.com/rdev/liquid-glass-react) (MIT, `core/designsystem/LIQUID_GLASS_REACT_MIT_LICENSE.txt`). Używa ustawień przykładu „User Info Card” i trybu polar z mapą przesunięć biblioteki. W obu motywach bez Over Light, jak karta polar w demie (`glass/LiquidCard.kt`).
 
+Ciemny motyw (z Liquid Glass i bez) ma tapetę „jedwab” launchera Luma (`ios27-launcher-android`, `Wallpaper.kt`, paleta domyślna) zamiast jednolitego koloru: `core/designsystem/.../background/Silk.kt`. Wysoki kontrast i własne tło rozmowy zostają bez tapety.
+
 ## CH019–CH021
 
 S10 pokazuje podsumowania z preferencji, aktywnych kart i liczników porządku.

@@ -211,10 +211,15 @@ internal fun ConversationPreview(prefs: AppearancePrefs, title: String = "Ola No
     val scale = if (LocalContainer.current.referenceFrame) prefs.textScale else 1f
     val background = CssBackground(base, if (dark || prefs.composition != AppearanceComposition.Glass) emptyList() else listOf(RadialLayer(.8f, .6f, 0f, 0f, Color(0xFF9CC3FF)), RadialLayer(.7f, .6f, 1f, 1f, Color(0xFFFFC2AE))))
     val threadBackground = conversationBackground(background, tokens, LocalConversationStyle.current)
+    val contrast = prefs.increaseContrast || prefs.composition == AppearanceComposition.Contrast
+    val silk = rememberSilk(dark && !contrast && LocalConversationStyle.current?.background == null)
     val photo = rememberConversationPhoto()
     val shape = RoundedCornerShape(28.dp)
     Box(Modifier.fillMaxWidth().height(196.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).cssShadow(shape, CssShadow(10.dp, 30.dp, Color(27,35,74).copy(alpha = .12f))).clip(shape).background(base).border(cssBorder(), ChatraColors.white(.95f), shape).semantics { contentDescription = "Podgląd rozmowy w wybranym wyglądzie" }) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { drawCssBackground(threadBackground); drawConversationPhoto(photo, dark) }
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            if (silk != null) drawSilk(silk) else drawCssBackground(threadBackground)
+            drawConversationPhoto(photo, dark)
+        }
         Column(Modifier.fillMaxSize().padding(14.dp + cssBorder()), verticalArrangement = Arrangement.spacedBy(if (prefs.density == ListDensity.Compact) 3.dp else 6.dp)) {
             Row(Modifier.align(Alignment.CenterHorizontally).heightIn(min = 32.dp).clip(RoundedCornerShape(15.dp)).background(surface).border(cssBorder(), ChatraColors.white(.95f), RoundedCornerShape(15.dp)).padding(start = 4.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(AvatarTones.Rose.top, AvatarTones.Rose.bottom))))
