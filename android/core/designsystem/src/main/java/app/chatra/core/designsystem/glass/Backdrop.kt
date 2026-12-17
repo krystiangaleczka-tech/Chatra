@@ -19,6 +19,10 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.unit.IntSize
 
 /**
  * Scena, którą próbkuje szkło. Źródło nagrywa swoją zawartość do [layer], a panele szklane
@@ -29,6 +33,15 @@ import androidx.compose.ui.platform.InspectorInfo
 class Backdrop internal constructor(internal val layer: GraphicsLayer) {
     internal var positionInRoot by mutableStateOf(Offset.Unspecified)
     internal var recorded by mutableStateOf(false)
+    /** Scena stoi w miejscu (tło): szkło bierze zmrożoną kopię ze wspólnych [frosts] zamiast liczyć własną. */
+    internal var still = false
+    /** Zmrożone kopie całej sceny według σ (px), liczone raz i współdzielone przez wszystkie panele. */
+    internal val frosts = HashMap<Float, Frost>()
+}
+
+/** Rozmyta kopia całej sceny w skali [scale]; HWUI trzyma jej wynik, dopóki scena się nie zmieni. */
+internal class Frost(val layer: GraphicsLayer, val scale: Float) {
+    var size = IntSize.Zero
 }
 
 @Composable
@@ -42,13 +55,18 @@ fun rememberBackdrop(): Backdrop {
  * rasteryzuje ją raz do tekstury, a ekran i każdy panel szkła próbkują tę teksturę zamiast odtwarzać nagranie
  * (np. kilka pełnoekranowych gradientów) przy każdym rysowaniu panelu.
  */
-fun Modifier.backdropSource(backdrop: Backdrop, cache: Boolean = false): Modifier = this then BackdropSourceElement(backdrop, cache)
+/**
+ * [still]: scena nie przesuwa się ani nie zmienia przy przewijaniu. Szkło Liquid Glass rozmywa ją wtedy raz dla
+ * wszystkich paneli, a panele w ruchu (dymki, nagłówek listy) tylko przesuwają wycinek tej kopii.
+ */
+fun Modifier.backdropSource(backdrop: Backdrop, cache: Boolean = false, still: Boolean = false): Modifier = this then BackdropSourceElement(backdrop, cache, still)
 
-private data class BackdropSourceElement(val backdrop: Backdrop, val cache: Boolean) : ModifierNodeElement<BackdropSourceNode>() {
-    override fun create() = BackdropSourceNode(backdrop, cache)
+private data class BackdropSourceElement(val backdrop: Backdrop, val cache: Boolean, val still: Boolean) : ModifierNodeElement<BackdropSourceNode>() {
+    override fun create() = BackdropSourceNode(backdrop, cache).also { backdrop.still = still }
     override fun update(node: BackdropSourceNode) {
         node.backdrop = backdrop
         node.cache = cache
+        backdrop.still = still
     }
     override fun InspectorInfo.inspectableProperties() {
         name = "backdropSource"
@@ -56,7 +74,13 @@ private data class BackdropSourceElement(val backdrop: Backdrop, val cache: Bool
 }
 
 private class BackdropSourceNode(var backdrop: Backdrop, var cache: Boolean) :
-    Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
+    Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode, CompositionLocalConsumerModifierNode {
+
+    override fun onDetach() {
+        val graphics = currentValueOf(LocalGraphicsContext)
+        backdrop.frosts.values.forEach { graphics.releaseGraphicsLayer(it.layer) }
+        backdrop.frosts.clear()
+    }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         val position = coordinates.positionInRoot()

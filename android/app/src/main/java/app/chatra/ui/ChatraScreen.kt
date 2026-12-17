@@ -95,7 +95,7 @@ fun ChatraScreen(
         Box(Modifier.fillMaxSize().backdropSource(page)) {
             Box(
                 Modifier.fillMaxSize()
-                    .backdropSource(scene, cache = cacheScene)
+                    .backdropSource(scene, cache = cacheScene, still = true)
                     .drawBehind {
                         if (silk != null) drawSilk(silk) else drawCssBackground(resolvedBackground)
                         drawConversationPhoto(photo, tokens.dark)

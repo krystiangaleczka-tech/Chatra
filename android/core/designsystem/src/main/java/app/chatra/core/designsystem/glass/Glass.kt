@@ -143,6 +143,11 @@ private class GlassNode(
     private var opticsRecordedFor: Any? = null
     private var opticsEffectFor: Any? = null
 
+    /** Wycinek wspólnej zmrożonej sceny ([Frost]) przesuwany jak [shiftLayer]; skala 0, gdy panel liczy własną. */
+    private var frostShift: GraphicsLayer? = null
+    private var frostScale = 0f
+    private var frostFor: Any? = null
+
     override fun onAttach() {
         val graphics = currentValueOf(LocalGraphicsContext)
         blurLayer = graphics.createGraphicsLayer()
@@ -152,6 +157,10 @@ private class GlassNode(
     override fun onDetach() {
         val graphics = currentValueOf(LocalGraphicsContext)
         opticsLayer?.let(graphics::releaseGraphicsLayer)
+        frostShift?.let(graphics::releaseGraphicsLayer)
+        frostShift = null
+        frostScale = 0f
+        frostFor = null
         blurLayer?.let(graphics::releaseGraphicsLayer)
         shiftLayer?.let(graphics::releaseGraphicsLayer)
         opticsLayer = null
@@ -180,6 +189,11 @@ private class GlassNode(
         val offset = position - source.positionInRoot
         shift.translationX = margin - offset.x
         shift.translationY = margin - offset.y
+        val frost = frostShift
+        if (frostScale > 0f && frost != null) {
+            frost.translationX = (margin - offset.x) * frostScale
+            frost.translationY = (margin - offset.y) * frostScale
+        }
         return true
     }
 
@@ -257,8 +271,45 @@ private class GlassNode(
             recordedFor = recordKey
         }
         this@GlassNode.margin = margin
+        frostScale = 0f
         shiftScene()
         return margin to k
+    }
+
+    /**
+     * Nieruchoma scena: ostra kopia jak w [prepareBlur], a zamiast własnego rozmycia wycinek wspólnej zmrożonej
+     * sceny. Przy przewijaniu zmienia się tylko przesunięcie obu warstw, więc HWUI nie liczy rozmycia od nowa.
+     * Zwraca skalę zmrożonej kopii; zapas jest równy [margin].
+     */
+    private fun DrawScope.prepareShared(source: Backdrop, shift: GraphicsLayer, sigma: Float, margin: Float): Float {
+        val k = downsample(sigma)
+        val graphics = currentValueOf(LocalGraphicsContext)
+        val frost = source.frosts.getOrPut(sigma) {
+            Frost(graphics.createGraphicsLayer(), k).also { f ->
+                val r = sigmaToRadius(sigma * k)
+                if (r > 0f) f.layer.renderEffect = RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP).asComposeRenderEffect()
+            }
+        }
+        val frostSize = IntSize(ceil(source.layer.size.width * k).toInt().coerceAtLeast(1), ceil(source.layer.size.height * k).toInt().coerceAtLeast(1))
+        if (frost.size != frostSize) {
+            frost.layer.record(frostSize) { scale(k, k, pivot = Offset.Zero) { drawLayer(source.layer) } }
+            frost.size = frostSize
+        }
+        val cut = frostShift ?: graphics.createGraphicsLayer().also { frostShift = it }
+        val cutKey = Triple(frost, frostSize, k)
+        if (frostFor != cutKey) {
+            cut.record(frostSize) { drawLayer(frost.layer) }
+            frostFor = cutKey
+        }
+        val recordKey = SharpRecord(source, source.layer.size)
+        if (recordedFor != recordKey) {
+            shift.record(source.layer.size) { drawLayer(source.layer) }
+            recordedFor = recordKey
+        }
+        this@GlassNode.margin = margin
+        frostScale = k
+        shiftScene()
+        return k
     }
 
     /**
@@ -316,18 +367,23 @@ private class GlassNode(
             return
         }
         val m = ceil(OpticsMargin.toPx())
-        val (mb, k) = prepareBlur(source, layer, shift, sigma, 1f, m)
+        val shared = source.still
+        val (mb, k) = if (shared) m to prepareShared(source, shift, sigma, m) else prepareBlur(source, layer, shift, sigma, 1f, m)
         val optics = opticsLayer ?: currentValueOf(LocalGraphicsContext).createGraphicsLayer().also { opticsLayer = it }
         val wc = size.width + 2 * m
         val hc = size.height + 2 * m
         val fw = wc * k
         val fh = hc * k
         val ox = ceil(wc) + 2f
-        val record = OpticsRecord(IntSize(ceil(ox + fw).toInt(), ceil(max(hc, fh)).toInt()), m, mb, k)
+        val record = OpticsRecord(IntSize(ceil(ox + fw).toInt(), ceil(max(hc, fh)).toInt()), m, mb, k, shared)
         if (opticsRecordedFor != record) {
+            val cut = frostShift
             optics.record(record.size) {
                 clipRect(0f, 0f, wc, hc) { translate(m - mb, m - mb) { drawLayer(shift) } }
-                clipRect(ox, 0f, ox + fw, fh) { translate(ox + (m - mb) * k, (m - mb) * k) { drawLayer(layer) } }
+                clipRect(ox, 0f, ox + fw, fh) {
+                    if (shared && cut != null) translate(ox, 0f) { drawLayer(cut) }
+                    else translate(ox + (m - mb) * k, (m - mb) * k) { drawLayer(layer) }
+                }
             }
             opticsRecordedFor = record
         }
@@ -400,6 +456,7 @@ private class GlassNode(
             recordedFor = recordKey
         }
         this@GlassNode.margin = 0f
+        frostScale = 0f
         shiftScene()
         val optics = opticsLayer ?: currentValueOf(LocalGraphicsContext).createGraphicsLayer().also { opticsLayer = it }
         val opticsSize = IntSize(ceil(size.width).toInt().coerceAtLeast(1), ceil(size.height).toInt().coerceAtLeast(1))
@@ -497,7 +554,9 @@ private class GlassNode(
 
 private data class RecordKey(val source: Backdrop, val sourceSize: IntSize, val size: IntSize, val scale: Float, val margin: Float)
 
-private data class OpticsRecord(val size: IntSize, val margin: Float, val blurMargin: Float, val scale: Float)
+private data class OpticsRecord(val size: IntSize, val margin: Float, val blurMargin: Float, val scale: Float, val shared: Boolean)
+
+private data class SharpRecord(val source: Backdrop, val sourceSize: IntSize)
 
 private data class CardBlur(val sigma: Float, val saturation: Float, val scale: Float)
 
