@@ -152,12 +152,12 @@ class MmsEngine(private val context: Context, private val db: ChatraDatabase, pr
             var item = media.get(id) ?: error("Załącznik jest niedostępny.")
             val perFile = budget / draft.attachmentIds.size
             if (item.mime in listOf("image/jpeg", "image/png", "image/webp")) item = media.derive(id, MediaVariant.Mms, perFile.toLong())
-            require(item.mime in listOf("image/jpeg", "image/png", "image/gif", "video/mp4", "video/3gpp") && item.bytes <= perFile) { "Ten plik nie mieści się w limicie MMS. Wybierz mniejszy plik lub inny format." }
+            require(item.mime in listOf("image/jpeg", "image/png", "image/gif", "video/mp4", "video/3gpp", "audio/amr") && item.bytes <= perFile) { "Ten plik nie mieści się w limicie MMS. Wybierz mniejszy plik lub inny format." }
             val bytes = context.contentResolver.openInputStream(Uri.parse(item.uri))!!.use { it.readBytes() }
             require(bytes.size <= perFile)
             val name = "media-$i.${item.uri.substringAfterLast('.')}"
-            val tag = if (item.mime.startsWith("video/")) "video" else "img"
-            slides += "<par dur=\"5000ms\"><$tag src=\"$name\" region=\"Image\" /></par>"
+            slides += if (item.mime.startsWith("audio/")) "<par><audio src=\"$name\" /></par>"
+            else "<par dur=\"5000ms\"><${if (item.mime.startsWith("video/")) "video" else "img"} src=\"$name\" region=\"Image\" /></par>"
             body.addPart(PduPart().apply { contentType = item.mime.toByteArray(); contentId = "media-$i".toByteArray(); contentLocation = "media-$i.${item.uri.substringAfterLast('.')}".toByteArray(); data = bytes })
         }
         val smil = "<smil><head><layout><root-layout width=\"320px\" height=\"480px\"/><region id=\"Image\" left=\"0\" top=\"0\" width=\"320px\" height=\"320px\"/><region id=\"Text\" left=\"0\" top=\"320px\" width=\"320px\" height=\"160px\"/></layout></head><body>${slides.joinToString("")}</body></smil>"
@@ -305,7 +305,7 @@ class MmsEngine(private val context: Context, private val db: ChatraDatabase, pr
         recipients.forEach { address -> resolver.insert(Uri.parse("content://mms/$id/addr"), ContentValues().apply { put("address", address); put("charset", CharacterSets.UTF_8); put("type", if (incoming && address == recipients.first()) PduHeaders.FROM else PduHeaders.TO) }) }
         for (i in 0 until body.partsNum) {
             val part = body.getPart(i); val type = String(part.contentType, Charsets.US_ASCII); val data = part.data ?: byteArrayOf()
-            require(data.size <= MAX_PDU && type in listOf("text/plain", "application/smil", "image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/3gpp")) { "Nieobsługiwana część MMS." }
+            require(data.size <= MAX_PDU && type in listOf("text/plain", "application/smil", "image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/3gpp", "audio/amr")) { "Nieobsługiwana część MMS." }
             val values = ContentValues().apply { put("ct", type); put("seq", i); put("chset", part.charset); put("cl", "part-$i"); if (type in listOf("text/plain", "application/smil")) put("text", String(data, if (part.charset == CharacterSets.ISO_8859_1) Charsets.ISO_8859_1 else Charsets.UTF_8)) }
             val partUri = resolver.insert(Uri.parse("content://mms/$id/part"), values) ?: error("Nie udało się zapisać części MMS.")
             if (type !in listOf("text/plain", "application/smil")) resolver.openOutputStream(partUri)!!.use { it.write(data) }

@@ -191,6 +191,34 @@ class NewScreensCaptureTest {
         } finally { runBlocking { store.update { original } } }
     }
 
+    /** Głosówka: przytrzymanie pustego pola nagrywa z mikrofonu emulatora, puszczenie wkłada ją do szkicu, Wyślij do rozmowy. */
+    @Test fun s10_voiceNote() {
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.RECORD_AUDIO)
+        screen("S03") {
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("SIM 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            val field = compose.onNode(hasContentDescription("Wiadomość SMS do", substring = true))
+            field.performTextClearance()
+            compose.waitForIdle()
+            field.performTouchInput { down(center) }
+            compose.mainClock.advanceTimeBy(600)
+            // Mikrofon nagrywa w czasie rzeczywistym; zegar testu przesuwamy, żeby pole odświeżyło czas i falę.
+            repeat(25) { Thread.sleep(100); compose.mainClock.advanceTimeBy(100) }
+            shot("30_glosowka_nagrywanie")
+            compose.onNode(hasContentDescription("Nagrywanie głosówki", substring = true)).performTouchInput { up() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Usuń głosówkę").fetchSemanticsNodes().isNotEmpty() }
+            shot("31_glosowka_w_szkicu")
+            compose.onNodeWithContentDescription("Wyślij").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithContentDescription("Usuń głosówkę").fetchSemanticsNodes().isEmpty() &&
+                    compose.onAllNodesWithContentDescription("Odtwórz głosówkę").fetchSemanticsNodes().isNotEmpty()
+            }
+            shot("32_glosowka_w_rozmowie")
+            compose.onAllNodesWithContentDescription("Odtwórz głosówkę").onLast().performClick()
+            repeat(10) { Thread.sleep(100); compose.mainClock.advanceTimeBy(100) }
+            shot("33_glosowka_odtwarzanie")
+        }
+    }
+
     /** Palec przytrzymany na środku zakładki „Zaplanowane”: soczewka uniesiona nad nią. */
     private fun dockLens(name: String) {
         val dock = compose.onNodeWithContentDescription("Główne sekcje")

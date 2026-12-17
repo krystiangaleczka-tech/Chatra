@@ -85,6 +85,8 @@ object ChatraIcons {
     val Bell = icon(p("M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"), p("M10 20.5a2 2 0 0 0 4 0"))
     val BellOff = icon(p("M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"), p("M10 20.5a2 2 0 0 0 4 0"), p("M4 4l16 16"))
     val Mic = icon(r(9f, 3.5f, 6f, 11f, 3f), p("M6 11.5a6 6 0 0 0 12 0"), p("M12 17.5v3"))
+    val Play = icon(p("M8 5.5v13l11-6.5z"), filled = true)
+    val Pause = icon(r(6.5f, 5f, 4f, 14f, 1f), r(13.5f, 5f, 4f, 14f, 1f), filled = true)
     val Drop = icon(p("M12 3.5c3.2 3.8 6 7.1 6 10.6a6 6 0 0 1-12 0c0-3.5 2.8-6.8 6-10.6z"), p("M9 14.5a3 3 0 0 0 3 3"))
 
     val all: Map<String, ChatraIcon> = mapOf(

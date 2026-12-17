@@ -66,6 +66,7 @@ class PrivateMediaStore(private val context: Context) : AttachmentStore {
             n >= 8 && head.copyOfRange(0, 8).contentEquals(byteArrayOf(137.toByte(),80,78,71,13,10,26,10)) -> "image/png" to "png"
             ascii(0, 6) in listOf("GIF87a", "GIF89a") -> "image/gif" to "gif"
             ascii(0, 4) == "RIFF" && ascii(8, 4) == "WEBP" -> "image/webp" to "webp"
+            ascii(0, 6) == "#!AMR\n" -> "audio/amr" to "amr"
             ascii(4, 4) == "ftyp" && ascii(8, 4).startsWith("3g") -> "video/3gpp" to "3gp"
             ascii(4, 4) == "ftyp" && ascii(8, 4) in listOf("heic", "heix", "mif1", "hevc") -> "image/heic" to "heic"
             ascii(4, 4) == "ftyp" && ascii(8, 4) in listOf("isom", "iso2", "mp41", "mp42", "M4V ", "avc1", "qt  ") -> "video/mp4" to "mp4"

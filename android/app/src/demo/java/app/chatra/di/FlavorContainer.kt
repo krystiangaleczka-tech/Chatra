@@ -3,6 +3,7 @@ package app.chatra.di
 import app.chatra.local.*
 import android.app.Application
 import app.chatra.core.model.AppearancePrefs
+import app.chatra.core.model.AttachmentSummary
 import app.chatra.core.model.Clock
 import app.chatra.core.model.ConversationId
 import app.chatra.core.model.SendingPrefs
@@ -27,7 +28,11 @@ import java.time.ZoneId
 fun createContainer(app: Application, referenceFrame: Boolean, roleScenario: String? = null, exactAlarms: Boolean = true): AppContainer {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val clock: Clock = if (referenceFrame) FixedClock() else DemoClock()
-    val repo = InMemoryChatra(clock, scope, frozen = referenceFrame)
+    val media = PrivateMediaStore(app)
+    val repo = InMemoryChatra(clock, scope, frozen = referenceFrame) { id, _ ->
+        runCatching { media.preview(id) }.getOrNull()?.takeIf { it.mime.startsWith("audio/") }
+            ?.let { AttachmentSummary(id, it.mime, "Wiadomość głosowa", it.uri) }
+    }
     val notificationPrefs = LocalNotificationPrefs(app)
     val prefs = DataStorePreferences(app, scope, if (referenceFrame) "demo-reference" else "demo")
     val organization = MemoryOrganizationPreview(true,
@@ -35,7 +40,7 @@ fun createContainer(app: Application, referenceFrame: Boolean, roleScenario: Str
         (1..Fixture.TrashCount).map { TrashPreview(ConversationId("demo-trash-$it"), "Rozmowa demonstracyjna $it") })
     return object : AppContainer {
         override val templates = LocalTemplates(app)
-        override val media = PrivateMediaStore(app)
+        override val media = media
         override val gallery = DemoGallery(app, repo, media)
         override val notifications = notificationPrefs
         override val conversations = repo

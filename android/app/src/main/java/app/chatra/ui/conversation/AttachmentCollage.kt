@@ -21,9 +21,19 @@ import app.chatra.core.model.AttachmentId
 import app.chatra.core.model.AttachmentSummary
 import app.chatra.ui.common.ProviderThumbnail
 
-/** The caller supplies attachments from one MessageRef in their original order. */
+/** The caller supplies attachments from one MessageRef in their original order. Voice notes get a player above the tiles. */
 @Composable
-internal fun AttachmentCollage(attachments: List<AttachmentSummary>, onOpen: (AttachmentId) -> Unit, modifier: Modifier = Modifier) {
+internal fun AttachmentCollage(attachments: List<AttachmentSummary>, onOpen: (AttachmentId) -> Unit, modifier: Modifier = Modifier, outgoing: Boolean = false) {
+    val (voice, media) = attachments.partition { it.mimeType.startsWith("audio/") }
+    if (voice.isEmpty()) { Collage(attachments, onOpen, modifier); return }
+    Column(horizontalAlignment = if (outgoing) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        voice.forEach { VoiceNote(it.contentUri, outgoing, Modifier.width(232.dp)) }
+        Collage(media, onOpen, modifier)
+    }
+}
+
+@Composable
+private fun Collage(attachments: List<AttachmentSummary>, onOpen: (AttachmentId) -> Unit, modifier: Modifier) {
     if (attachments.isEmpty()) return
     Column(modifier.widthIn(max = 298.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (attachments.size == 1) Tile(attachments, 0, 160.dp, onOpen, Modifier.fillMaxWidth())

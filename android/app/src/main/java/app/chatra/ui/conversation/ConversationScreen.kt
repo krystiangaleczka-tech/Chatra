@@ -291,9 +291,12 @@ private fun RowContent(row: Row, state: ConversationState, model: ConversationVi
             }
         }
         is Row.Bubble -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            MessageBubble(row.message, onMedia)
-            if (row.message.hd == null) Box(Modifier.fillMaxWidth(), contentAlignment = if (row.message.direction == Direction.Incoming) Alignment.CenterStart else Alignment.CenterEnd) {
-                AttachmentCollage(row.message.attachments, onMedia)
+            val m = row.message
+            // Sama głosówka nie dostaje pustego dymka tekstu: odtwarzacz jest dymkiem.
+            val voiceOnly = m.hd == null && m.body.isEmpty() && m.attachments.isNotEmpty() && m.attachments.all { it.mimeType.startsWith("audio/") }
+            if (!voiceOnly) MessageBubble(m, onMedia)
+            if (m.hd == null) Box(Modifier.fillMaxWidth(), contentAlignment = if (m.direction == Direction.Incoming) Alignment.CenterStart else Alignment.CenterEnd) {
+                AttachmentCollage(m.attachments, onMedia, outgoing = m.direction != Direction.Incoming)
             }
             if (row.showStatus || row.message.status in setOf(DeliveryStatus.Failed, DeliveryStatus.PendingUndo, DeliveryStatus.Uncertain, DeliveryStatus.PartiallySent)) {
                 Status(row.message, state, model)
@@ -642,6 +645,58 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, cal
             )
         } catch (_: android.content.ActivityNotFoundException) { notice = "Na tym urządzeniu nie ma rozpoznawania mowy." }
     }
+    // Głosówka: przytrzymanie pustego pola nagrywa, puszczenie dokłada nagranie do szkicu, przesunięcie w lewo anuluje.
+    val container = LocalContainer.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val recorder = remember { VoiceRecorder(context.applicationContext) }
+    androidx.compose.runtime.DisposableEffect(recorder) { onDispose { recorder.cancel() } }
+    var slide by remember { mutableStateOf(0f) }
+    val cancelAt = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
+    val microphone = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        notice = if (granted) "Mikrofon włączony. Przytrzymaj pole, aby nagrać głosówkę." else "Bez dostępu do mikrofonu nie nagrasz głosówki."
+    }
+    fun keepVoice(file: java.io.File) {
+        val ids = state.attachmentIds; val variant = state.mediaVariant ?: app.chatra.core.model.MediaVariant.Mms
+        scope.launch {
+            try {
+                val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file).toString()
+                val item = container.media.importUri(uri)
+                model.attachMedia(ids.mapNotNull { container.media.get(it) } + item, variant)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { notice = "Nie udało się zapisać głosówki." }
+            finally { file.delete() }
+        }
+    }
+    fun startVoice(): Boolean {
+        notice = null
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            microphone.launch(android.Manifest.permission.RECORD_AUDIO); return false
+        }
+        if (!recorder.start()) { notice = "Nie udało się włączyć mikrofonu."; return false }
+        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        slide = 0f
+        return true
+    }
+    fun releaseVoice() {
+        if (!recorder.active) return
+        val cancelled = slide < -cancelAt
+        slide = 0f
+        if (cancelled) { recorder.cancel(); return }
+        recorder.finish()?.let(::keepVoice) ?: run { notice = "Przytrzymaj pole dłużej, aby nagrać głosówkę." }
+    }
+    val voiceReady = !reference && !state.busy && editorText.isEmpty() && state.sendingAvailable
+    val voice = androidx.compose.runtime.rememberUpdatedState(Triple(voiceReady, ::startVoice, ::releaseVoice))
+    LaunchedEffect(recorder.active) {
+        while (recorder.active) {
+            recorder.sample()
+            if (recorder.elapsed >= MaxVoiceMillis) voice.value.third()
+            kotlinx.coroutines.delay(80)
+        }
+    }
+    val voiceDrafts by androidx.compose.runtime.produceState(emptyList<app.chatra.core.model.StoredMedia>(), state.attachmentIds) {
+        value = state.attachmentIds.mapNotNull { runCatching { container.media.preview(it) }.getOrNull() }.filter { it.mime.startsWith("audio/") }
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!reference) {
             val notices = listOfNotNull(
@@ -671,6 +726,17 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, cal
                 }
             }
         }
+        // Nagrana głosówka czeka w szkicu: można ją odsłuchać, usunąć albo wysłać przyciskiem Wyślij.
+        voiceDrafts.forEach { item ->
+            VoiceNote(item.uri, outgoing = false, Modifier.fillMaxWidth().padding(start = ComposerButton + 8.dp, end = ComposerButton + 8.dp), onDelete = {
+                val ids = state.attachmentIds; val variant = state.mediaVariant ?: app.chatra.core.model.MediaVariant.Mms
+                scope.launch {
+                    try { model.attachMedia(ids.filter { it != item.id }.mapNotNull { container.media.get(it) }, variant) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { notice = "Nie udało się usunąć głosówki." }
+                }
+            })
+        }
         val glass = app.chatra.core.designsystem.component.activeLiquidGlass()
         val backdrop = app.chatra.core.designsystem.component.LocalBackdrop.current
         val dark = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.dark
@@ -691,10 +757,15 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, cal
                 with(hatch) {
                     GlassCircleButton(ChatraIcons.Plus, "Dodatki: zdjęcie, aparat, zaplanuj, szablony", onExtras, Modifier.slot(0, drops), size = ComposerButton, strokeWidth = 2.2f)
                     GlassSurface(
-                        GlassStyles.Input, RoundedCornerShape(ComposerButton / 2), Modifier.weight(1f).heightIn(min = ComposerButton).onPlaced { field = it.boundsInParent() },
+                        GlassStyles.Input, RoundedCornerShape(ComposerButton / 2),
+                        Modifier.weight(1f).heightIn(min = ComposerButton).onPlaced { field = it.boundsInParent() }
+                            .holdToRecord({ voice.value.first }, { voice.value.second() }, { slide = it }, { voice.value.third() }, { recorder.cancel(); slide = 0f }),
                         shadows = listOf(Shadows.Control),
                     ) {
                         Box(Modifier.heightIn(min = ComposerButton).padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
+                            // W czasie nagrywania pole tekstowe znika, więc nie pokaże menu zaznaczenia ani wklejania.
+                            if (recorder.active) RecordingField(recorder, slide, slide < -cancelAt)
+                            else {
                             if (editorText.isEmpty()) BasicText("Wiadomość SMS", style = chatraText(16f, color = ChatraColors.TextSecondary))
                             BasicTextField(
                                 editorText, { model.onText(it); editorText = model.currentText },
@@ -704,6 +775,7 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, cal
                                 cursorBrush = SolidColor(ChatraColors.Accent),
                                 maxLines = 6,
                             )
+                            }
                         }
                     }
                     GlassCircleButton(ChatraIcons.Mic, "Podyktuj wiadomość", ::dictate, Modifier.slot(1, drops), size = ComposerButton, enabled = !state.busy)

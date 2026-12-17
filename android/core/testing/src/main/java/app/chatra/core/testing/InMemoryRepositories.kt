@@ -12,6 +12,7 @@ import app.chatra.core.model.ScheduledMessage
 import app.chatra.core.model.ScheduleId
 import app.chatra.core.model.LatenessPolicy
 import app.chatra.core.model.AttachmentSummary
+import app.chatra.core.model.AttachmentId
 import app.chatra.core.model.HdInfo
 import app.chatra.core.model.MediaVariant
 import app.chatra.core.model.Clock
@@ -62,6 +63,8 @@ class InMemoryChatra(
     private val scope: CoroutineScope,
     /** Zamrożony zegar (zrzuty referencyjne): okno anulowania nie upływa samo. */
     private val frozen: Boolean = false,
+    /** Opis wysłanego załącznika z magazynu plików (np. głosówki); bez niego zostaje zdjęcie. */
+    private val describe: suspend (AttachmentId, Int) -> AttachmentSummary? = { _, _ -> null },
 ) : ConversationRepository, DraftRepository, SimRepository, ContactsDirectory, SendQueue, ScheduleRepository, SearchRepository {
 
     private val summaries = MutableStateFlow((Fixture.inbox + Fixture.hiddenConversations).associateBy { it.id })
@@ -202,7 +205,7 @@ class InMemoryChatra(
         val op = SendOperation(id, c, transport, draft.recipientMode, draft.recipients, draft.text, draft.attachmentIds,
             draft.subscriptionId, SendState.PENDING_UNDO, 1, now, undoDeadline = now.plusSeconds(undoSeconds.toLong()))
         ops.update { it + op }
-        val media = draft.attachmentIds.mapIndexed { i, a -> AttachmentSummary(a, "image/jpeg", "Zdjęcie ${i + 1}") }
+        val media = draft.attachmentIds.mapIndexed { i, a -> describe(a, i) ?: AttachmentSummary(a, "image/jpeg", "Zdjęcie ${i + 1}") }
         history.update { all ->
             all + (c to all[c].orEmpty() + Message(MessageRef.Local(id), c, Direction.Outgoing, null, draft.text, now, true,
                 draft.subscriptionId, DeliveryStatus.PendingUndo, id, attachments = media,
