@@ -3,7 +3,7 @@ package app.chatra.ui
 import android.app.KeyguardManager
 import android.content.Intent
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,6 +19,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class ThreadAppearanceUiTest {
+    // Reguła v2 kolejkuje rekompozycję, gdy DataStore kończy zapis na wątku I/O.
+    // Dzięki temu Compose zamyka okno wyboru na głównym wątku.
     @get:Rule val compose = createEmptyComposeRule()
 
     @Test fun themeControlsPreviewRecreationAndResetAffectOnlyTheSelectedConversation() {
