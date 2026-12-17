@@ -575,9 +575,11 @@ private fun ConversationRow(row: ConversationSummary, context: RowContext) {
                         if (muted) SmallTag("Wyciszona")
                         if (ConversationSummary.Tag.Code in row.tags) SmallTag("Kod")
                     }
+                    // Na przyciemnionej karcie Liquid Glass (ciemny motyw) godziny są białe.
+                    val timeColor = if (LocalCardTextShadow.current != null) Color.White else null
                     BasicText(
                         formatListTime(row.lastActivity),
-                        style = (if (unread) chatraText(13f, 600) else chatraText(13f, color = ChatraColors.TextSecondary)).onCard(),
+                        style = (if (unread) chatraText(13f, 600, color = timeColor ?: ChatraColors.TextPrimary) else chatraText(13f, color = timeColor ?: ChatraColors.TextSecondary)).onCard(),
                     )
                 }
                 if (!container.referenceFrame && row.isUnknownSender) BasicText("Nieznany nadawca", style = ChatraType.Meta.onCard())

@@ -110,7 +110,7 @@ data class LiquidCard(
     companion object {
         /**
          * Przykład „User Info Card” (wartości startowe dema) w trybie polar, bez Over Light w obu motywach
-         * (w ciemnym Over Light czerniło kartę). W ciemnym motywie karta jest przyciemniona czernią 30 % ([shade]),
+         * (w ciemnym Over Light czerniło kartę). W ciemnym motywie karta jest przyciemniona czernią 40 % ([shade]),
          * bo jasny tekst leżał na jasnej, załamanej tapecie. Suwaki Załamanie, Rozmycie i Rozszczepienie skalują
          * wartości dema względem swoich domyślnych pozycji, więc przy ustawieniach domyślnych karta ma dokładnie
          * wartości dema.
@@ -121,7 +121,7 @@ data class LiquidCard(
                 displacementScale = 100f * glass.refraction / defaults.refraction,
                 blurAmount = .5f * glass.blur / defaults.blur,
                 aberrationIntensity = 2f * glass.dispersion / defaults.dispersion,
-                shade = if (dark) .3f else 0f,
+                shade = if (dark) .4f else 0f,
                 pointer = pointer,
             )
         }

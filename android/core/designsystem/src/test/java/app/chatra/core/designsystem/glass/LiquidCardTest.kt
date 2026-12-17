@@ -14,11 +14,11 @@ class LiquidCardTest {
         assertEquals(140f, card.saturation, 0f)
         assertEquals(2f, card.aberrationIntensity, 1e-5f)
         assertEquals(0f, card.shade, 0f)
-        // Karta polar dema bez Over Light, także w ciemnym motywie; tam przyciemniona czernią 30 %.
+        // Karta polar dema bez Over Light, także w ciemnym motywie; tam przyciemniona czernią 40 %.
         assertEquals(false, card.overLight)
         val dark = LiquidCard.of(LiquidGlass(), dark = true, pointer = null)
         assertEquals(false, dark.overLight)
-        assertEquals(.3f, dark.shade, 0f)
+        assertEquals(.4f, dark.shade, 0f)
     }
 
     @Test

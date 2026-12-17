@@ -162,7 +162,8 @@ internal data class Optics(
 /**
  * Shader OPTICS launchera Luma. Krawędź działa jak zakrzywiona granica powietrze–szkło (n = 1,48): obraz za
  * panelem jest przesuwany do środka, kanały R i B rozchodzą się, pigment barwi, a krawędź, Fresnel i plama
- * światła rozjaśniają. Bez kaustyki launchera: dawała odciętą jasną linię kilka dp pod krawędzią.
+ * światła rozjaśniają. Bez kaustyki launchera (odcięta jasna linia kilka dp pod krawędzią) i bez jego
+ * przyciemnienia brzegu (w jasnym motywie wyglądało jak cień wewnętrzny, do 20 % przy dolnej krawędzi).
  * Treść panelu (tekst, ikony) rysuje się zwyczajnie nad tym przebiegiem.
  */
 private const val OPTICS = """
@@ -257,8 +258,6 @@ half4 main(float2 pixel) {
     float spot = pow(max(incidence,0.0),5.0) + 0.68 * pow(max(-incidence,0.0),8.0);
     float fresnel = 0.042 + 0.958 * pow(1.0 - sqrt(1.0-sine*sine), 5.0);
     float rim = 1.0 - smoothstep(0.42,1.24,inset/edge.w);
-    float shade = lip * (1.0-rim) * (0.14 - 0.07*incidence);
-    rgb *= 1.0 - shade;
     float reflection = (0.13+spot*0.86)*rim + lip*(fresnel + spot*0.25);
     float2 cursor = (pixel-finger.xy) / min(106.0*edge.w,box.w + 36.0*edge.w);
     float shine = lift * 0.24 * exp(-dot(cursor,cursor)*2.1);
