@@ -76,6 +76,12 @@ internal class Hatch(private val left: List<Boolean>, done: Boolean) {
         }
     }
 
+    /** Ustawia stan przycisku [i] bez animacji (testy). */
+    internal suspend fun snap(i: Int, progress: Float, trailing: Float) {
+        this.progress[i].snapTo(progress)
+        this.trailing[i].snapTo(trailing)
+    }
+
     /** Kotwica przycisku [i]: środek przy krawędzi pola, po jego stronie. */
     private fun anchor(i: Int): Float {
         val r = buttons[i].width / 2f
