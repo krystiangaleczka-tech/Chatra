@@ -12,6 +12,7 @@ import app.chatra.core.designsystem.component.AvatarTone
 import app.chatra.core.designsystem.component.AvatarTones
 import app.chatra.core.designsystem.component.Dock
 import app.chatra.core.designsystem.component.DockTab
+import app.chatra.core.designsystem.component.TabLens
 import app.chatra.core.designsystem.icon.ChatraIcons
 import app.chatra.core.model.Address
 import app.chatra.core.model.ConversationId
@@ -52,7 +53,12 @@ fun Modifier.drawTopLine(color: Color) = drawBehind {
 }
 
 /** Dock z trzema sekcjami i akcją Nowa wiadomość; pozycja: left/right 16, bottom 26. */
-class MainDock(private val selected: Tab, private val onSelect: (Tab) -> Unit, private val onCompose: () -> Unit) {
+class MainDock(
+    private val selected: Tab,
+    private val lens: TabLens?,
+    private val onSelect: (Tab) -> Unit,
+    private val onCompose: () -> Unit,
+) {
     @Composable
     fun Render(modifier: Modifier) {
         val chrome = LocalChrome.current
@@ -62,6 +68,7 @@ class MainDock(private val selected: Tab, private val onSelect: (Tab) -> Unit, p
             { onSelect(Tab.entries[it]) },
             onCompose,
             modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = chrome.bottom(26.dp)),
+            lens = lens,
         )
     }
 }

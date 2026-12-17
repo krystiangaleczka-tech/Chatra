@@ -1,7 +1,12 @@
 package app.chatra.core.designsystem.component
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -38,12 +46,14 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.chatra.core.designsystem.icon.ChatraIcon
 import app.chatra.core.designsystem.icon.ChatraIcons
 import app.chatra.core.designsystem.icon.Icon
 import app.chatra.core.designsystem.theme.ChatraColors
+import app.chatra.core.designsystem.theme.LocalAppearanceTokens
 import app.chatra.core.designsystem.theme.chatraText
 
 /** Odcień awatara: gradient 180° i kolor inicjałów z plansz. */
@@ -118,6 +128,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Cha
 /** Przełącznik 52 × 32 z gałką 28 (S09, S10): kolor włączenia #0B7A52. */
 @Composable
 fun ChatraSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: String, modifier: Modifier = Modifier) {
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier
             .size(52.dp, 32.dp)
@@ -130,11 +141,23 @@ fun ChatraSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: St
                 toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
                 onClick { onCheckedChange(!checked); true }
             }
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(value = checked, role = Role.Switch, interactionSource = interactions, onValueChange = onCheckedChange)
             .padding(2.dp),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Box(Modifier.size(28.dp).cssShadow(CircleShape, CssShadow(2.dp, 6.dp, Color.Black.copy(alpha = 0.2f))).clip(CircleShape).background(Color.White))
+        if (liquidGlassEnabled()) {
+            val pressed by interactions.collectIsPressedAsState()
+            val lift = animateFloatAsState(if (pressed) 1f else 0f, spring(.68f, 620f), label = "SwitchLift")
+            val position = animateFloatAsState(if (checked) 1f else 0f, spring(.74f, 650f), label = "SwitchPosition")
+            Canvas(Modifier.matchParentSize()) {
+                val radius = size.height / 2f
+                val fraction = if (layoutDirection == LayoutDirection.Ltr) position.value else 1f - position.value
+                val x = radius + (size.width - size.height) * fraction
+                drawGlassThumb(Offset(x, radius), radius, Color.White, lift.value)
+            }
+        } else {
+            Box(Modifier.size(28.dp).cssShadow(CircleShape, CssShadow(2.dp, 6.dp, Color.Black.copy(alpha = 0.2f))).clip(CircleShape).background(Color.White))
+        }
     }
 }
 
@@ -158,6 +181,7 @@ fun Dock(
     onSelect: (Int) -> Unit,
     onCompose: () -> Unit,
     modifier: Modifier = Modifier,
+    lens: TabLens? = rememberTabLens(selected),
 ) {
     Row(modifier.semantics { contentDescription = "Główne sekcje" }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassSurface(
@@ -165,36 +189,40 @@ fun Dock(
             Modifier.weight(1f).height(dockHeight() - 2.dp),
             shadows = listOf(Shadows.Dock),
         ) {
-            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                tabs.forEachIndexed { i, tab -> DockItem(tab, i == selected) { onSelect(i) } }
+            GlassTabs(lens, tabs.size, 2.dp, onSelect, Modifier.padding(4.dp)) {
+                tabs.forEachIndexed { i, tab -> DockItem(tab, i == selected, lens != null) { onSelect(i) } }
             }
         }
         Box(
             Modifier
                 .semantics { contentDescription = "Nowa wiadomość"; role = Role.Button }
                 .size(64.dp)
+                .glassPressable(CircleShape, onCompose)
                 .cssShadow(CircleShape, Shadows.Fab)
                 .clip(CircleShape)
                 .background(ChatraColors.Accent)
                 .border(1.dp, ChatraColors.white(0.6f), CircleShape)
-                .topHighlight(CircleShape, ChatraColors.white(0.5f))
-                .pressable(onCompose),
+                .topHighlight(CircleShape, ChatraColors.white(0.5f)),
             contentAlignment = Alignment.Center,
         ) { Icon(ChatraIcons.Compose, 26.dp, Color.White, 2f) }
     }
 }
 
 @Composable
-private fun RowScope.DockItem(tab: DockTab, active: Boolean, onClick: () -> Unit) {
-    val color = if (active) ChatraColors.Accent else ChatraColors.TextTertiary
+private fun RowScope.DockItem(tab: DockTab, active: Boolean, hasLens: Boolean, onClick: () -> Unit) {
+    val color = when {
+        !active -> ChatraColors.TextTertiary
+        hasLens && LocalAppearanceTokens.current.dark -> ChatraColors.Link
+        else -> ChatraColors.Accent
+    }
     Column(
         Modifier
             .weight(1f)
             .fillMaxHeight()
             .clip(RoundedCornerShape(27.dp))
-            .then(if (active) Modifier.background(ChatraColors.white(0.85f)) else Modifier)
+            .then(if (active && !hasLens) Modifier.background(ChatraColors.white(0.85f)) else Modifier)
             .semantics(mergeDescendants = true) { role = Role.Tab; selected = active }
-            .pressable(onClick),
+            .glassPressable(CircleShape, onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {

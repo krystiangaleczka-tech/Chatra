@@ -1,9 +1,11 @@
 package app.chatra.ui.appearance
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -27,6 +29,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import app.chatra.core.designsystem.background.*
 import app.chatra.core.designsystem.component.*
+import app.chatra.core.designsystem.glass.backdropSource
+import app.chatra.core.designsystem.glass.rememberBackdrop
 import app.chatra.core.designsystem.icon.ChatraIcons
 import app.chatra.core.designsystem.theme.*
 import app.chatra.core.model.*
@@ -182,20 +186,30 @@ private fun TextSlider(step: Int, onChange: (Int) -> Unit, modifier: Modifier = 
     val track = ChatraColors.ink(.2f)
     val accent = ChatraColors.Accent
     val change by rememberUpdatedState(onChange)
+    val glass = liquidGlassEnabled()
+    var dragging by remember { mutableStateOf(false) }
+    val lift = animateFloatAsState(if (glass && dragging) 1f else 0f, spring(.7f, 550f), label = "SliderLift")
+    fun stepAt(x: Float, width: Int, inset: Float) =
+        (1 + 6 * (x - inset) / (width - 2 * inset).coerceAtLeast(1f)).roundToInt().coerceIn(1, 7)
     Canvas(modifier.height(30.dp).semantics {
         contentDescription = "Rozmiar tekstu"; stateDescription = "$step z 7"
         progressBarRangeInfo = ProgressBarRangeInfo(step.toFloat(), 1f..7f, 5)
         setProgress { change(it.roundToInt().coerceIn(1, 7)); true }
     }.pointerInput(Unit) {
-        detectTapGestures { pos -> change((1 + ((pos.x - 8.dp.toPx()) / (size.width - 16.dp.toPx())) * 6).roundToInt().coerceIn(1, 7)) }
+        detectTapGestures { pos -> change(stepAt(pos.x, size.width, 8.dp.toPx())) }
     }.pointerInput(Unit) {
-        detectDragGestures { event, _ -> event.consume(); change((1 + ((event.position.x - 8.dp.toPx()) / (size.width - 16.dp.toPx())) * 6).roundToInt().coerceIn(1, 7)) }
+        detectHorizontalDragGestures(
+            onDragStart = { dragging = true },
+            onDragEnd = { dragging = false },
+            onDragCancel = { dragging = false },
+        ) { event, _ -> change(stepAt(event.position.x, size.width, 8.dp.toPx())) }
     }) {
         val radius = 8.dp.toPx(); val y = size.height / 2
         val x = radius + (size.width - 2 * radius) * (step - 1) / 6f
         drawLine(track, Offset(radius, y), Offset(size.width - radius, y), 4.dp.toPx())
         drawLine(accent, Offset(radius, y), Offset(x, y), 4.dp.toPx())
-        drawCircle(accent, radius, Offset(x, y))
+        if (glass) drawGlassThumb(Offset(x, y), radius, accent, lift.value)
+        else drawCircle(accent, radius, Offset(x, y))
     }
 }
 
@@ -203,31 +217,37 @@ private fun TextSlider(step: Int, onChange: (Int) -> Unit, modifier: Modifier = 
 internal fun ConversationPreview(prefs: AppearancePrefs, title: String = "Ola Nowak") {
     val dark = prefs.mode == ThemeMode.Dark || (prefs.mode == ThemeMode.Auto && isSystemInDarkTheme())
     val ink = if (dark) Color.White else ChatraColors.TextPrimary
-    val matte = prefs.reduceTransparency || prefs.increaseContrast || prefs.composition == AppearanceComposition.Contrast
     val tokens = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current
-    val surface = tokens.surface.copy(alpha = if (matte) 1f else .85f)
     val base = if (prefs == AppearancePrefs.Default) Color(0xFFF2F4FA) else tokens.background
     val scale = if (LocalContainer.current.referenceFrame) prefs.textScale else 1f
-    val background = CssBackground(base, if (dark || prefs.composition != AppearanceComposition.Glass) emptyList() else listOf(RadialLayer(.8f, .6f, 0f, 0f, Color(0xFF9CC3FF)), RadialLayer(.7f, .6f, 1f, 1f, Color(0xFFFFC2AE))))
+    val background = CssBackground(base, listOf(
+        RadialLayer(.8f, .6f, 0f, 0f, Color(0xFF9CC3FF)),
+        RadialLayer(.7f, .6f, 1f, 1f, Color(0xFFFFC2AE)),
+    )).forAppearance(tokens)
     val threadBackground = conversationBackground(background, tokens, LocalConversationStyle.current)
     val photo = rememberConversationPhoto()
+    val preview = rememberBackdrop()
     val shape = RoundedCornerShape(28.dp)
     Box(Modifier.fillMaxWidth().height(196.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).cssShadow(shape, CssShadow(10.dp, 30.dp, Color(27,35,74).copy(alpha = .12f))).clip(shape).background(base).border(cssBorder(), ChatraColors.white(.95f), shape).semantics { contentDescription = "Podgląd rozmowy w wybranym wyglądzie" }) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { drawCssBackground(threadBackground); drawConversationPhoto(photo, dark) }
+        Canvas(Modifier.fillMaxSize().backdropSource(preview)) { drawCssBackground(threadBackground); drawConversationPhoto(photo, dark) }
         Column(Modifier.fillMaxSize().padding(14.dp + cssBorder()), verticalArrangement = Arrangement.spacedBy(if (prefs.density == ListDensity.Compact) 3.dp else 6.dp)) {
-            Row(Modifier.align(Alignment.CenterHorizontally).heightIn(min = 32.dp).clip(RoundedCornerShape(15.dp)).background(surface).border(cssBorder(), ChatraColors.white(.95f), RoundedCornerShape(15.dp)).padding(start = 4.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(AvatarTones.Rose.top, AvatarTones.Rose.bottom))))
-                BasicText(title, style = chatraText(12f * scale, 600, color = ink))
+            GlassSurface(GlassStyles.Control, RoundedCornerShape(15.dp), Modifier.align(Alignment.CenterHorizontally), backdrop = preview) {
+                Row(Modifier.heightIn(min = 32.dp).padding(start = 4.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(AvatarTones.Rose.top, AvatarTones.Rose.bottom))))
+                    BasicText(title, style = chatraText(12f * scale, 600, color = ink))
+                }
             }
             val square = LocalConversationStyle.current?.bubbles == BubbleStyle.SoftSquare
             val radius = if (square) 10.dp else 16.dp
             val tail = if (square) 3.dp else 5.dp
             val incoming = RoundedCornerShape(radius, radius, radius, tail)
-            BasicText("Dotarły, wyglądają super!", Modifier.clip(incoming).background(surface).border(cssBorder(), ChatraColors.white(.95f), incoming).padding(horizontal = 12.dp + cssBorder(), vertical = 7.dp + cssBorder()), style = chatraText(14f * scale, color = ink))
+            GlassSurface(GlassStyles.Bubble, incoming, backdrop = preview) {
+                BasicText("Dotarły, wyglądają super!", Modifier.padding(horizontal = 12.dp + cssBorder(), vertical = 7.dp + cssBorder()), style = chatraText(14f * scale, color = ink))
+            }
             BasicText("To w sobotę o 18:00?", Modifier.align(Alignment.End).clip(RoundedCornerShape(radius, radius, tail, radius)).background(if (prefs.increaseContrast) Color(0xFF0046AA) else ChatraColors.Accent).padding(horizontal = 12.dp, vertical = 7.dp), style = chatraText(14f * scale, color = Color.White))
             Spacer(Modifier.weight(1f))
-            Box(Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(RoundedCornerShape(17.dp)).background(surface).border(cssBorder(), ChatraColors.white(.95f), RoundedCornerShape(17.dp)).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                BasicText("Wiadomość SMS", style = chatraText(13f * scale, color = if (dark) Color.White else ChatraColors.TextSecondary))
+            GlassSurface(GlassStyles.Input, RoundedCornerShape(17.dp), Modifier.fillMaxWidth().heightIn(min = 36.dp), backdrop = preview, contentAlignment = Alignment.CenterStart) {
+                BasicText("Wiadomość SMS", Modifier.padding(horizontal = 12.dp), style = chatraText(13f * scale, color = if (dark) Color.White else ChatraColors.TextSecondary))
             }
         }
     }

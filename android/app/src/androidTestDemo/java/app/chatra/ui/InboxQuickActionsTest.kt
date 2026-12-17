@@ -4,9 +4,11 @@ import android.app.KeyguardManager
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -27,6 +29,16 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class InboxQuickActionsTest {
     @get:Rule val compose = createEmptyComposeRule()
+
+    @Test
+    fun draggingGlassFilterAndTappingItsLabelChangeTheSameSelection() = inbox(reference = true) {
+        compose.onNodeWithText("Wszystkie").assertIsSelected()
+        compose.onNodeWithContentDescription("Filtr rozmów").performTouchInput {
+            swipeRight(startX = width * .25f, endX = width * .75f)
+        }
+        compose.onNodeWithText("Nieprzeczytane · ", substring = true).assertIsSelected()
+        compose.onNodeWithText("Wszystkie").performClick().assertIsSelected()
+    }
 
     @Test
     fun swipeMenuAndScreenReaderActionReachTheSameReadState() = inbox {
@@ -81,10 +93,10 @@ class InboxQuickActionsTest {
         compose.waitForIdle()
     }
 
-    private fun inbox(block: () -> Unit) {
+    private fun inbox(reference: Boolean = false, block: () -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeFalse("Unlock the QA device before running the UI regression", context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
-        val intent = Intent(context, MainActivity::class.java).putExtra("screen", "S02").putExtra("frame", false)
+        val intent = Intent(context, MainActivity::class.java).putExtra("screen", "S02").putExtra("frame", reference)
         ActivityScenario.launch<MainActivity>(intent).use { compose.waitForIdle(); block() }
     }
 }

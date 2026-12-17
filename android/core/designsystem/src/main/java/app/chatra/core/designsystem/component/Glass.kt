@@ -23,10 +23,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.chatra.core.designsystem.glass.Backdrop
+import app.chatra.core.designsystem.glass.GlassLens
 import app.chatra.core.designsystem.glass.GlassStyle
 import app.chatra.core.designsystem.glass.glass
 import app.chatra.core.designsystem.icon.ChatraIcon
 import app.chatra.core.designsystem.icon.Icon
+import app.chatra.core.designsystem.theme.AppearanceTokens
 import app.chatra.core.designsystem.theme.ChatraColors
 import app.chatra.core.designsystem.theme.LocalAppearanceTokens
 
@@ -44,20 +46,20 @@ private fun white(a: Float) = Color.White.copy(alpha = a)
 
 /** Parametry `backdrop-filter` i tła powierzchni z plansz (specyfikacja 4, szkło i geometria). */
 object GlassStyles {
-    val Control = GlassStyle(28.dp, 1.7f, 160f, white(0.74f), white(0.44f), white(0.85f), topHighlight = white(0.95f))
-    val Card = GlassStyle(28.dp, 1.7f, 160f, white(0.78f), white(0.52f), white(0.85f), topHighlight = white(0.95f))
-    val Sheet = GlassStyle(40.dp, 1.8f, 170f, white(0.86f), white(0.70f), white(0.95f), topHighlight = Color.White)
-    val Dock = GlassStyle(30.dp, 1.8f, 160f, white(0.72f), white(0.42f), white(0.85f), topHighlight = white(0.95f))
-    val Segment = GlassStyle(28.dp, 1.7f, 160f, white(0.38f), white(0.38f), white(0.75f))
+    val Control = GlassStyle(28.dp, 1.7f, 160f, white(0.74f), white(0.44f), white(0.85f), topHighlight = white(0.95f), lens = GlassLens.Clear)
+    val Card = GlassStyle(28.dp, 1.7f, 160f, white(0.78f), white(0.52f), white(0.85f), topHighlight = white(0.95f), lens = GlassLens.Panel)
+    val Sheet = GlassStyle(40.dp, 1.8f, 170f, white(0.86f), white(0.70f), white(0.95f), topHighlight = Color.White, lens = GlassLens.Sheet)
+    val Dock = GlassStyle(30.dp, 1.8f, 160f, white(0.72f), white(0.42f), white(0.85f), topHighlight = white(0.95f), lens = GlassLens.Dock)
+    val Segment = GlassStyle(28.dp, 1.7f, 160f, white(0.38f), white(0.38f), white(0.75f), lens = GlassLens.Clear)
 
     // S03 rozmowa
-    val Bubble = GlassStyle(24.dp, 1.7f, 160f, white(0.88f), white(0.66f), white(0.9f))
+    val Bubble = GlassStyle(24.dp, 1.7f, 160f, white(0.88f), white(0.66f), white(0.9f), lens = GlassLens.Bubble)
     /** S06 „Wymaga decyzji”: ciepły gradient rgba(255,244,236,.92) → biel .62. */
-    val Decision = GlassStyle(28.dp, 1.7f, 160f, Color(255, 244, 236).copy(alpha = 0.92f), white(0.62f), white(0.9f), topHighlight = white(0.95f))
-    val HdCard = GlassStyle(24.dp, 1.7f, 160f, white(0.86f), white(0.60f), white(0.9f))
-    val DayChip = GlassStyle(20.dp, 1f, 180f, white(0.55f), white(0.55f), white(0.8f))
-    val SimChip = GlassStyle(24.dp, 1f, 160f, white(0.80f), white(0.50f), white(0.9f))
-    val Input = GlassStyle(28.dp, 1.7f, 160f, white(0.86f), white(0.60f), white(0.9f), topHighlight = white(0.95f))
+    val Decision = GlassStyle(28.dp, 1.7f, 160f, Color(255, 244, 236).copy(alpha = 0.92f), white(0.62f), white(0.9f), topHighlight = white(0.95f), lens = GlassLens.Panel)
+    val HdCard = GlassStyle(24.dp, 1.7f, 160f, white(0.86f), white(0.60f), white(0.9f), lens = GlassLens.Panel)
+    val DayChip = GlassStyle(20.dp, 1f, 180f, white(0.55f), white(0.55f), white(0.8f), lens = GlassLens.Bubble)
+    val SimChip = GlassStyle(24.dp, 1f, 160f, white(0.80f), white(0.50f), white(0.9f), lens = GlassLens.Bubble)
+    val Input = GlassStyle(28.dp, 1.7f, 160f, white(0.86f), white(0.60f), white(0.9f), topHighlight = white(0.95f), lens = GlassLens.Dock)
 }
 
 /** Jeden cień CSS `box-shadow: x y blur spread color` (bez `inset`). */
@@ -83,6 +85,25 @@ fun Modifier.cssShadow(shape: Shape, vararg shadows: CssShadow): Modifier =
         m.dropShadow(shape, Shadow(radius = s.blur, color = s.color, spread = s.spread, offset = DpOffset(s.x, s.y)))
     }
 
+internal fun GlassStyle.resolve(tokens: AppearanceTokens, matte: Boolean): GlassStyle {
+    if (tokens.liquidGlass && !matte && lens != null) {
+        // Zachowaj lokalny odcień i kierunek gradientu (np. ciepły panel „Wymaga decyzji”).
+        val tint = lens.tint
+        return if (tokens.dark) copy(
+            from = tokens.surface.copy(alpha = .44f + tint * .42f),
+            to = tokens.surface.copy(alpha = .24f + tint * .54f),
+        ) else copy(from = from.copy(alpha = from.alpha * tint), to = to.copy(alpha = to.alpha * tint))
+    }
+    if (!tokens.dark && !tokens.contrast && tokens.composition == "Glass") return copy(lens = null)
+    return copy(
+        from = tokens.surface.copy(alpha = if (matte) 1f else .94f),
+        to = tokens.surface.copy(alpha = if (matte) 1f else .84f),
+        border = tokens.primary.copy(alpha = if (tokens.contrast) .65f else .18f),
+        topHighlight = tokens.primary.copy(alpha = .08f),
+        lens = null,
+    )
+}
+
 /** Panel szklany: cień → szkło nad [LocalBackdrop] → ostra treść. */
 @Composable
 fun GlassSurface(
@@ -95,16 +116,12 @@ fun GlassSurface(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val tokens = LocalAppearanceTokens.current
-    val resolved = if (tokens.dark || tokens.contrast || tokens.composition != "Glass") style.copy(
-        from = tokens.surface.copy(alpha = if (tokens.matte) 1f else .94f),
-        to = tokens.surface.copy(alpha = if (tokens.matte) 1f else .84f),
-        border = tokens.primary.copy(alpha = if (tokens.contrast) .65f else .18f),
-        topHighlight = tokens.primary.copy(alpha = .08f),
-    ) else style
+    val matte = LocalReduceTransparency.current || tokens.matte || tokens.contrast
+    val resolved = style.resolve(tokens, matte)
     Box(
         modifier
             .cssShadow(shape, *shadows.toTypedArray())
-            .glass(backdrop, shape, resolved, matte = LocalReduceTransparency.current || tokens.matte),
+            .glass(backdrop, shape, resolved, matte = matte),
         contentAlignment = contentAlignment,
         content = content,
     )
@@ -127,7 +144,7 @@ fun GlassCircleButton(
         modifier
             .size(size)
             .semantics { this.contentDescription = contentDescription; role = Role.Button }
-            .pressable(onClick),
+            .glassPressable(CircleShape, onClick),
         shadows = listOf(Shadows.Control),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, iconSize, tint, strokeWidth) }

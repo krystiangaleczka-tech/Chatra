@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
     val composition: String = "Glass", val compact: Boolean = false,
     val customAccent: Color? = null,
 ) {
+    val liquidGlass get() = composition == "Glass" && !contrast && !matte
     val primary get() = if (dark) Color(0xFFF4F6FF) else if (contrast) Color.Black else Color(0xFF0B0D14)
     val secondary get() = if (dark) Color(0xFFD1D7E8) else if (contrast) Color(0xFF222222) else Color(0xFF3A4054)
     val surface get() = when {

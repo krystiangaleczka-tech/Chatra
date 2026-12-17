@@ -1,6 +1,15 @@
 package app.chatra.core.designsystem.background
 
 import androidx.compose.ui.graphics.Color
+import app.chatra.core.designsystem.theme.AppearanceTokens
+
+/** W ciemnym Szkle zachowujemy położenie poświat ekranu, ale ograniczamy ich luminancję. */
+fun CssBackground.forAppearance(tokens: AppearanceTokens): CssBackground = when {
+    tokens.contrast || tokens.composition != "Glass" -> CssBackground(tokens.background, emptyList())
+    !tokens.dark -> this
+    tokens.matte -> CssBackground(tokens.background, emptyList())
+    else -> CssBackground(tokens.background, layers.map { it.copy(color = it.color.copy(alpha = .30f)) })
+}
 
 private fun l(rx: Int, ry: Int, cx: Int, cy: Int, color: Long) = RadialLayer(rx / 100f, ry / 100f, cx / 100f, cy / 100f, Color(color))
 
