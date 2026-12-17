@@ -766,7 +766,8 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, cal
                             // W czasie nagrywania pole tekstowe znika, więc nie pokaże menu zaznaczenia ani wklejania.
                             if (recorder.active) RecordingField(recorder, slide, slide < -cancelAt)
                             else {
-                            if (editorText.isEmpty()) BasicText("Wiadomość SMS", style = chatraText(16f, color = ChatraColors.TextSecondary))
+                            // Puste pole to miejsce na głosówkę, więc podpowiada przytrzymanie (tam, gdzie nagrywanie działa).
+                            if (editorText.isEmpty()) BasicText(if (!reference && state.sendingAvailable) "Przytrzymaj, by mówić" else "Wiadomość SMS", style = chatraText(16f, color = ChatraColors.TextSecondary))
                             BasicTextField(
                                 editorText, { model.onText(it); editorText = model.currentText },
                                 Modifier.fillMaxWidth().semantics { contentDescription = "Wiadomość SMS do $name" },
