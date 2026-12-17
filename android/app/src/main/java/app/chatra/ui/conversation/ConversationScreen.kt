@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -616,9 +618,47 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, onE
         // Combined UI state can arrive after a newer keystroke has already updated the draft.
         if (state.text == model.currentText) editorText = state.text
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val demo = LocalContainer.current.isDemo
+    var notice by remember { mutableStateOf<String?>(null) }
+    var callPicker by remember { mutableStateOf(false) }
+    val numbers = state.summary?.participants.orEmpty()
+        .distinctBy { app.chatra.core.model.recipientKey(it.address.raw) }
+        .filter { app.chatra.core.model.isOutgoingNumber(it.address.raw) }
+    val canCall = numbers.isNotEmpty() && !demo && !state.busy
+    fun dial(index: Int) {
+        val person = numbers.getOrNull(index) ?: return
+        notice = null
+        try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.fromParts("tel", person.address.raw, null))) }
+        catch (_: android.content.ActivityNotFoundException) { notice = "Na tym urządzeniu nie ma aplikacji do wybierania numeru." }
+        catch (_: SecurityException) { notice = "System nie pozwolił otworzyć aplikacji telefonu." }
+    }
+    fun call() {
+        if (numbers.size == 1) dial(0) else callPicker = true
+    }
+    // Dyktowanie systemowym rozpoznawaniem mowy; rozpoznany tekst dochodzi na końcu szkicu.
+    val dictation = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == android.app.Activity.RESULT_OK && !spoken.isNullOrEmpty()) {
+            val current = model.currentText
+            model.onText(if (current.isBlank()) spoken else current.trimEnd() + " " + spoken)
+            editorText = model.currentText
+        }
+    }
+    fun dictate() {
+        notice = null
+        try {
+            dictation.launch(
+                android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Podyktuj wiadomość"),
+            )
+        } catch (_: android.content.ActivityNotFoundException) { notice = "Na tym urządzeniu nie ma rozpoznawania mowy." }
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!reference) {
             val notices = listOfNotNull(
+                notice?.let { it to true },
                 state.error?.let { it to true },
                 ("Wysyłanie grupowego MMS nie jest jeszcze dostępne." to false).takeIf { !state.sendingAvailable && state.summary?.isGroupMms == true },
                 ("System zmieniłby treść. Sprawdź podgląd licznika." to true).takeIf { !state.counter.preservesText },
@@ -643,33 +683,63 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, onE
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-            GlassCircleButton(ChatraIcons.Plus, "Dodatki: zdjęcie, aparat, zaplanuj, szablony", onExtras, strokeWidth = 2.2f)
-            GlassSurface(GlassStyles.Input, RoundedCornerShape(22.dp), Modifier.weight(1f).heightIn(min = 44.dp), shadows = listOf(Shadows.Control)) {
-                Row(Modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val name = state.summary?.title.orEmpty()
-                    Box(Modifier.weight(1f)) {
-                        if (editorText.isEmpty()) BasicText("Wiadomość SMS", style = chatraText(16f, color = ChatraColors.TextSecondary))
-                        BasicTextField(
-                            editorText, { model.onText(it); editorText = model.currentText },
-                            Modifier.fillMaxWidth().semantics { contentDescription = "Wiadomość SMS do $name" },
-                            readOnly = state.busy,
-                            textStyle = chatraText(16f),
-                            cursorBrush = SolidColor(ChatraColors.Accent),
-                            maxLines = 6,
-                        )
+        val glass = app.chatra.core.designsystem.component.activeLiquidGlass()
+        val backdrop = app.chatra.core.designsystem.component.LocalBackdrop.current
+        val dark = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.dark
+        // Wykluwanie przycisków z pola po wejściu: w pełnym Liquid Glass kroplami szkła, poza nim zwykłym ruchem.
+        val drops = glass != null && !glass.simple && backdrop != null && !reference
+        val hatch = remember { Hatch(listOf(true, false, false, false), done = reference) }
+        LaunchedEffect(hatch) { if (!reference) hatch.run(listOf(0L, 0L, 70L, 140L)) }
+        val name = state.summary?.title.orEmpty()
+        val canSend = state.canSend
+        val sendTint = if (canSend) ChatraColors.Accent else ChatraColors.Accent.copy(alpha = 0.4f)
+        val specs = listOf(
+            HatchSpec(ChatraIcons.Plus, 22.dp, ChatraColors.TextPrimary, 2.2f, left = true),
+            HatchSpec(ChatraIcons.Phone, 22.dp, ChatraColors.TextPrimary.copy(alpha = if (canCall) 1f else .4f), 2f, left = false),
+            HatchSpec(ChatraIcons.Mic, 22.dp, ChatraColors.TextPrimary.copy(alpha = if (state.busy) .4f else 1f), 2f, left = false),
+            HatchSpec(ChatraIcons.ArrowUp, 20.dp, Color.White, 2.4f, left = false, tint = sendTint),
+        )
+        Box(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                with(hatch) {
+                    GlassCircleButton(ChatraIcons.Plus, "Dodatki: zdjęcie, aparat, zaplanuj, szablony", onExtras, Modifier.slot(0, drops), size = ComposerButton, strokeWidth = 2.2f)
+                    GlassSurface(
+                        GlassStyles.Input, RoundedCornerShape(ComposerButton / 2), Modifier.weight(1f).heightIn(min = ComposerButton).onPlaced { field = it.boundsInParent() },
+                        shadows = listOf(Shadows.Control),
+                    ) {
+                        Box(Modifier.heightIn(min = ComposerButton).padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
+                            if (editorText.isEmpty()) BasicText("Wiadomość SMS", style = chatraText(16f, color = ChatraColors.TextSecondary))
+                            BasicTextField(
+                                editorText, { model.onText(it); editorText = model.currentText },
+                                Modifier.fillMaxWidth().semantics { contentDescription = "Wiadomość SMS do $name" },
+                                readOnly = state.busy,
+                                textStyle = chatraText(16f),
+                                cursorBrush = SolidColor(ChatraColors.Accent),
+                                maxLines = 6,
+                            )
+                        }
                     }
-                    Box(
-                        Modifier.size(36.dp).clip(CircleShape).background(if (state.canSend) ChatraColors.Accent else ChatraColors.Accent.copy(alpha = 0.4f))
-                            .semantics { role = Role.Button; contentDescription = "Wyślij" }
-                            .pressable(model::send, enabled = state.canSend),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(ChatraIcons.ArrowUp, 20.dp, Color.White, 2.4f) }
+                    GlassCircleButton(ChatraIcons.Phone, "Zadzwoń do $name", ::call, Modifier.slot(1, drops), size = ComposerButton, enabled = canCall)
+                    GlassCircleButton(ChatraIcons.Mic, "Podyktuj wiadomość", ::dictate, Modifier.slot(2, drops), size = ComposerButton, enabled = !state.busy)
+                    // Liquid Glass: niebieskie szkło barwione; poza nim pełne koło jak dotąd.
+                    val send = Modifier.slot(3, drops).size(ComposerButton).semantics { role = Role.Button; contentDescription = "Wyślij" }.pressable(model::send, enabled = canSend)
+                    if (glass != null) GlassSurface(GlassStyles.Control, CircleShape, send, shadows = listOf(Shadows.Control), contentAlignment = Alignment.Center, tint = sendTint) {
+                        Icon(ChatraIcons.ArrowUp, 20.dp, Color.White, 2.4f)
+                    } else Box(send.clip(CircleShape).background(sendTint), contentAlignment = Alignment.Center) {
+                        Icon(ChatraIcons.ArrowUp, 20.dp, Color.White, 2.4f)
+                    }
                 }
+            }
+            if (drops && glass != null && backdrop != null) with(hatch) {
+                specs.forEachIndexed { i, spec -> if (!done[i]) Drop(i, spec, glass, dark, backdrop) }
             }
         }
     }
+    if (callPicker) app.chatra.ui.common.ChoiceDialog("Wybierz numer", numbers.map { "${it.label} · ${it.address.raw}" }, ::dial) { callPicker = false }
 }
+
+/** Przyciski paska wiadomości i pole: o 9 wyższe niż 44 z plansz. */
+private val ComposerButton = 53.dp
 
 @Composable
 private fun SimChip(choice: SimChoice, onPick: () -> Unit) {

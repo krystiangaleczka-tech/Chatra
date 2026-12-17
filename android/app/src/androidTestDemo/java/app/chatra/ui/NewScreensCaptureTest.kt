@@ -181,6 +181,15 @@ class NewScreensCaptureTest {
                 field.performTouchInput { cancel() }
             }
             screen("S02") { dockLens("28_liquid_glass_soczewka_docka") }
+            // Przyciski paska wykluwają się z pola po wejściu do rozmowy: klatka w połowie, przy zatrzymanym zegarze.
+            compose.mainClock.autoAdvance = false
+            try {
+                val intent = Intent(context, MainActivity::class.java).putExtra("screen", "S03").putExtra("frame", false)
+                ActivityScenario.launch<MainActivity>(intent).use {
+                    compose.mainClock.advanceTimeBy(480)
+                    shot("30_liquid_glass_wykluwanie_przyciskow", settle = 4_000)
+                }
+            } finally { compose.mainClock.autoAdvance = true }
             // Blok rozmów jak karta liquid-glass-react, w ciemnym motywie.
             runBlocking { store.update { it.copy(mode = ThemeMode.Dark) } }
             screen("S02") { shot("26_liquid_glass_skrzynka_ciemna", settle = 4_000) }

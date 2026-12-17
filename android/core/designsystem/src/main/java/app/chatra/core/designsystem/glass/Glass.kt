@@ -270,7 +270,7 @@ private class GlassNode(
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun ContentDrawScope.drawLiquid(surface: LiquidSurface) {
         val glass = surface.glass
-        val coverage = glass.coverage(surface.strength, surface.dark)
+        val coverage = glass.coverage(surface.strength, surface.dark) * (surface.tint?.alpha ?: 1f)
         val part = surface.region?.invoke(size)
         val frame = part?.bounds ?: Rect(Offset.Zero, size)
         if (frame.isEmpty) return
@@ -311,7 +311,7 @@ private class GlassNode(
                     translate(-margin, -margin) { scale(1f / k, 1f / k, pivot = Offset.Zero) { drawLayer(layer) } }
                 }
             }
-            drawPath(path, (if (surface.dark) Color(0xFF171825) else Color(0xFFFAFBFF)).copy(alpha = coverage))
+            drawPath(path, (surface.tint ?: if (surface.dark) Color(0xFF171825) else Color(0xFFFAFBFF)).copy(alpha = coverage))
             clipPath(path) { drawPath(path, SimpleRim, style = Stroke(1.35.dp.toPx())) }
             return
         }
@@ -352,6 +352,7 @@ private class GlassNode(
             frostOrigin = Offset(ox, 0f),
             frostScale = k,
             frostEnd = Offset(ox + fw - .5f, fh - .5f),
+            tint = surface.tint,
         )
         if (opticsEffectFor != o) {
             optics.renderEffect = LiquidShaders.optics(o).asComposeRenderEffect()

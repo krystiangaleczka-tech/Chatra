@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -42,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import app.chatra.core.designsystem.glass.Backdrop
 import app.chatra.core.designsystem.glass.GlassMotion
 import app.chatra.core.designsystem.glass.GlassStyle
+import app.chatra.core.designsystem.glass.LiquidGlass
 import app.chatra.core.designsystem.glass.LiquidSurface
+import app.chatra.core.designsystem.glass.TintedGlassStrength
 import app.chatra.core.designsystem.glass.LocalLiquidGlass
 import app.chatra.core.designsystem.glass.glass
 import app.chatra.core.designsystem.glass.liquidGlassSupported
@@ -121,6 +124,8 @@ fun GlassSurface(
     shadows: List<CssShadow> = emptyList(),
     backdrop: Backdrop? = LocalBackdrop.current,
     contentAlignment: Alignment = Alignment.TopStart,
+    /** Liquid Glass barwione tym kolorem (bez Liquid Glass nie ma wpływu). */
+    tint: Color? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val tokens = LocalAppearanceTokens.current
@@ -135,7 +140,7 @@ fun GlassSurface(
     // Szkło launchera reaguje na dotyk poza arkuszami (tam `interactive = depth < 10.dp`); proste szkło nie.
     val moving = glass != null && !glass.simple && style != GlassStyles.Sheet
     val glint = remember { Glint() }
-    val liquid = glass?.let { LiquidSurface(it, style.liquidStrength(), tokens.dark, glint.takeIf { moving }) }
+    val liquid = glass?.let { LiquidSurface(it, style.liquidStrength(tint), tokens.dark, glint.takeIf { moving }, tint = tint) }
     Box(
         modifier
             .then(if (moving) Modifier.glint(glint) else Modifier)
@@ -146,11 +151,20 @@ fun GlassSurface(
     )
 }
 
+/** Liquid Glass panelu albo null (zwykłe szkło, mat, Android < 13), jak w [GlassSurface]. */
+@Composable
+fun activeLiquidGlass(): LiquidGlass? {
+    val tokens = LocalAppearanceTokens.current
+    val matte = LocalReduceTransparency.current || tokens.matte
+    return LocalLiquidGlass.current?.takeIf { !matte && liquidGlassSupported() }
+}
+
 /**
  * Siła pigmentu Liquid Glass dla stylu, według odpowiedników w launcherze Luma: arkusz .84, karty .38,
  * kontrolki i pola .25, tor segmentów .2. Dymki i karta decyzji .45, bo niosą dłuższy tekst.
+ * Szkło barwione ([tint]) ma [TintedGlassStrength].
  */
-private fun GlassStyle.liquidStrength(): Float = when (this) {
+fun GlassStyle.liquidStrength(tint: Color? = null): Float = if (tint != null) TintedGlassStrength else when (this) {
     GlassStyles.Sheet -> .84f
     GlassStyles.Card, GlassStyles.HdCard, GlassStyles.SimChip -> .38f
     GlassStyles.Bubble, GlassStyles.Decision -> .45f
@@ -270,16 +284,21 @@ fun GlassCircleButton(
     iconSize: Dp = 22.dp,
     strokeWidth: Float = 2f,
     tint: Color = ChatraColors.TextPrimary,
+    enabled: Boolean = true,
 ) {
     GlassSurface(
         GlassStyles.Control, CircleShape,
         modifier
             .size(size)
-            .semantics { this.contentDescription = contentDescription; role = Role.Button }
-            .pressable(onClick),
+            .semantics {
+                this.contentDescription = contentDescription
+                role = Role.Button
+                if (!enabled) disabled()
+            }
+            .pressable(onClick, enabled),
         shadows = listOf(Shadows.Control),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, iconSize, tint, strokeWidth) }
+    ) { Icon(icon, iconSize, if (enabled) tint else tint.copy(alpha = tint.alpha * .4f), strokeWidth) }
 }
 
 val Radius28 = RoundedCornerShape(28.dp)

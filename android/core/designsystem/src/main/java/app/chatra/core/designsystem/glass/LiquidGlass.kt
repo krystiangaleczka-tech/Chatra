@@ -39,6 +39,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -87,6 +88,7 @@ data class LensRegion(val bounds: Rect, val trail: Float = 0f)
  * Szkło jednego panelu: ustawienia, siła pigmentu ([strength], jak `strength` w `glass()` launchera), tryb
  * ciemny, opcjonalny nacisk pod palcem i opcjonalny fragment węzła zamiast całego kształtu.
  * [card]: panel rysowany jak karta liquid-glass-react zamiast optyki launchera (poza trybem prostym).
+ * [tint]: szkło barwione — pigment w tym kolorze zamiast białego lub ciemnego; jego alfa mnoży krycie.
  */
 @Immutable
 data class LiquidSurface(
@@ -95,8 +97,12 @@ data class LiquidSurface(
     val dark: Boolean,
     val motion: GlassMotion? = null,
     val card: LiquidCard? = null,
+    val tint: Color? = null,
     val region: ((Size) -> LensRegion)? = null,
 )
+
+/** Siła pigmentu szkła barwionego: kolor ma się czytać jak przycisk akcji, a refleksy i załamanie zostają. */
+const val TintedGlassStrength = .72f
 
 /**
  * σ zmrożonej kopii sceny jak w launcherze: obraz zmniejszony 9 × i dwa przebiegi filtra pudełkowego
@@ -157,6 +163,7 @@ internal data class Optics(
     val frostOrigin: Offset,
     val frostScale: Float,
     val frostEnd: Offset,
+    val tint: Color? = null,
 )
 
 /**
@@ -176,6 +183,7 @@ uniform float4 finger;
 uniform float4 sharp;
 uniform float4 frost;
 uniform float2 frostEnd;
+uniform float4 tint;
 
 // Promień narożnika w ćwiartce punktu: lewy górny, prawy górny, prawy dolny, lewy dolny.
 float radiusAt(float2 local) {
@@ -250,6 +258,11 @@ half4 main(float2 pixel) {
     rgb = mix(float3(value),rgb,1.19 + lift*0.12);
     float opacity = min(1.0, finish.x + 0.16 * finish.y * smoothstep(0.46,0.94,value) * (1.0-finish.x));
     float3 dye = mix(float3(0.976,0.984,1.0),float3(0.078,0.079,0.122),finish.y);
+    // Szkło barwione (dodatek Chatry): pigment w kolorze akcji, krycie podane wprost.
+    if (tint.w > 0.0) {
+        dye = tint.rgb;
+        opacity = finish.x;
+    }
     rgb = mix(rgb,dye,opacity);
 
     float2 lamp = float2(-0.74,-1.0) + 1.15*lift*(finger.xy-box.xy)/box.zw;
@@ -286,6 +299,8 @@ internal object LiquidShaders {
         s.setFloatUniform("sharp", o.sharp.left, o.sharp.top, o.sharp.right, o.sharp.bottom)
         s.setFloatUniform("frost", o.frostOrigin.x, o.frostOrigin.y, o.frostScale, 0f)
         s.setFloatUniform("frostEnd", o.frostEnd.x, o.frostEnd.y)
+        val tint = o.tint
+        if (tint == null) s.setFloatUniform("tint", 0f, 0f, 0f, 0f) else s.setFloatUniform("tint", tint.red, tint.green, tint.blue, 1f)
         return RenderEffect.createRuntimeShaderEffect(s, "content")
     }
 }

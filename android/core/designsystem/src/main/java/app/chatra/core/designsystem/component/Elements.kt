@@ -183,7 +183,18 @@ fun Dock(
                 }
             }
         }
-        Box(
+        // Liquid Glass: niebieskie szkło barwione; poza nim pełne koło jak dotąd.
+        if (activeLiquidGlass() != null) GlassSurface(
+            GlassStyles.Control, CircleShape,
+            Modifier
+                .semantics { contentDescription = "Nowa wiadomość"; role = Role.Button }
+                .size(64.dp)
+                .pressable(onCompose),
+            shadows = listOf(Shadows.Fab),
+            contentAlignment = Alignment.Center,
+            tint = ChatraColors.Accent,
+        ) { Icon(ChatraIcons.Compose, 26.dp, Color.White, 2f) }
+        else Box(
             Modifier
                 .semantics { contentDescription = "Nowa wiadomość"; role = Role.Button }
                 .size(64.dp)
