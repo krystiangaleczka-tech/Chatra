@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
@@ -93,8 +94,12 @@ fun ChatraScreen(
     val cacheScene = resolvedBackground.layers.isNotEmpty() || photo != null || silk != null
     Box(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(page)) {
+            // Własna warstwa: przerysowanie rodzica (np. treści bez warstwy) tylko odwołuje się do gotowego tła,
+            // zamiast nagrywać je od nowa. Bez tego każde takie przerysowanie unieważniało teksturę tła i wspólną
+            // zmrożoną kopię szkła (pełnoekranowe rozmycie).
             Box(
                 Modifier.fillMaxSize()
+                    .graphicsLayer()
                     .backdropSource(scene, cache = cacheScene, still = true)
                     .drawBehind {
                         if (silk != null) drawSilk(silk) else drawCssBackground(resolvedBackground)
