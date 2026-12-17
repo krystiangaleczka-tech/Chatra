@@ -186,6 +186,8 @@ class NewScreensCaptureTest {
             try {
                 val intent = Intent(context, MainActivity::class.java).putExtra("screen", "S03").putExtra("frame", false)
                 ActivityScenario.launch<MainActivity>(intent).use {
+                    // Efekty startują na wątku głównym; dopiero potem klatki zegara testu.
+                    Thread.sleep(1_500)
                     compose.mainClock.advanceTimeBy(480)
                     shot("30_liquid_glass_wykluwanie_przyciskow", settle = 4_000)
                 }
