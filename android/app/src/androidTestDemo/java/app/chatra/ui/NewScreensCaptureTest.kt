@@ -150,7 +150,13 @@ class NewScreensCaptureTest {
         try {
             runBlocking { store.update { it.copy(liquid = LiquidGlassPrefs(enabled = true)) } }
             screen("S02") { shot("23_liquid_glass_skrzynka") }
-            screen("S03") { shot("24_liquid_glass_rozmowa") }
+            screen("S03") {
+                // Rozmowa, karta SIM i szkic wczytują się po pierwszej klatce, jak w s05.
+                compose.waitUntil(10_000) {
+                    listOf("4 zdjęcia · oryginał", "SIM 1", "Jasne, wyślę w oryginale.").all { text -> compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+                }
+                shot("24_liquid_glass_rozmowa")
+            }
             screen("S09") {
                 compose.onNodeWithText("Przesuń soczewkę po wzorze", substring = true).performScrollTo()
                 shot("19_liquid_glass_tapeta")
@@ -168,6 +174,8 @@ class NewScreensCaptureTest {
                 // Palec na polu wyszukiwania (bez puszczenia, więc bez otwarcia): nacisk, rozciągnięcie, odblask.
                 val field = compose.onNodeWithText("Szukaj kontaktu", substring = true)
                 field.performTouchInput { down(centerLeft + Offset(width * .6f, 0f)) }
+                // Sprężyny nacisku ruszają dopiero, gdy zegar testu idzie naprzód.
+                compose.mainClock.advanceTimeBy(700)
                 shot("25_liquid_glass_nacisk")
                 field.performTouchInput { cancel() }
             }

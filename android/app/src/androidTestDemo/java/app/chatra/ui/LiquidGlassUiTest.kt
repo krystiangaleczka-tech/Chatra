@@ -2,7 +2,6 @@ package app.chatra.ui
 
 import android.app.KeyguardManager
 import android.content.Intent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -13,7 +12,9 @@ import app.chatra.MainActivity
 import app.chatra.core.designsystem.glass.liquidGlassSupported
 import app.chatra.core.model.LiquidGlassPrefs
 import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
@@ -61,9 +62,21 @@ class LiquidGlassUiTest {
             if (!liquidGlassSupported()) return
             runBlocking { store.update { it.copy(liquid = LiquidGlassPrefs(enabled = true)) } }
             launch("S02") {
-                // Nacisk na szkło (bez puszczenia, więc bez kliknięcia) uruchamia sprężyny i odblask pod palcem.
-                compose.onNodeWithText("Mama", substring = true).assertExists().performTouchInput { down(center); moveBy(Offset(6f, 0f)); cancel() }
+                // Sam nacisk (bez ruchu i bez puszczenia) unosi szkło pola wyszukiwania: rozciąga je pod palcem,
+                // a po anulowaniu wraca. Zegar testu trzeba przesunąć, żeby ruszyły sprężyny.
+                val field = compose.onNodeWithText("Szukaj kontaktu", substring = true)
+                val label = compose.onNodeWithText("Szukaj kontaktu", substring = true, useUnmergedTree = true)
+                val rest = label.fetchSemanticsNode().boundsInRoot.width
+                field.performTouchInput { down(center) }
+                compose.mainClock.advanceTimeBy(700)
                 compose.waitForIdle()
+                val pressed = label.fetchSemanticsNode().boundsInRoot.width
+                assertTrue("Szkło nie zareagowało na nacisk: $rest → $pressed", pressed > rest * 1.004f)
+                field.performTouchInput { cancel() }
+                compose.mainClock.advanceTimeBy(700)
+                compose.waitForIdle()
+                val released = label.fetchSemanticsNode().boundsInRoot.width
+                assertTrue("Szkło nie wróciło po anulowaniu: $rest → $released", abs(released - rest) < 1f)
             }
             launch("S03") { compose.onNodeWithContentDescription("Szczegóły rozmowy").assertExists() }
         } finally { runBlocking { store.update { original } } }
