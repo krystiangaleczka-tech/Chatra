@@ -69,6 +69,18 @@ adb shell am start -n app.chatra.demo/app.chatra.MainActivity --ez frame true --
 
 Zobacz [ADR-001](../docs/implementacja_android/adr/ADR-001_Provider_i_Room.md): `core:model` (domena i kontrakty), `core:designsystem` (tokeny, Inter, ikony, tła, szkło), `app` (ekrany i warianty).
 
+## Liquid Glass
+
+W **Ustawieniach → Wygląd → Szkło** efekt działa w jasnym i ciemnym trybie. Przeciągnij palcem po dolnym pasku albo po poziomym filtrze rozmów, żeby przesunąć soczewkę. Zakładki nadal można wybierać stuknięciem. Podgląd rozmowy używa tego samego materiału co pola i dymki w aplikacji.
+
+- Na Androidzie 13+ shader AGSL załamuje obraz przy krawędzi i rozdziela składowe RGB. Kierunek światła i krzywizna brzegu wpływają na siłę odbicia. Tekst i ikony są rysowane po nałożeniu efektu.
+- Na Androidzie 12 i 12L pozostają rozmycie, nasycenie kolorów, lekkie powiększenie tła i kierunkowy refleks.
+- **Ogranicz przezroczystość**, **Zwiększ kontrast** i kompozycja **Kontrast** wyłączają soczewki i przywracają nieprzezroczyste panele.
+
+Własna implementacja w `core:designsystem` korzysta z istniejących warstw `Backdrop` i systemowego `RenderEffect`. Profile rozmycia, szerokość zaokrąglonego brzegu i siłę zabarwienia określa `GlassLens` w `glass/LiquidLens.kt`. Zmiana pozycji panelu przesuwa próbkę tła bez ponownej kompilacji shadera.
+
+Głównym wzorcem jest [LiquidGlassKit](https://github.com/DnV1eX/LiquidGlassKit). Dodatkowe punkty odniesienia to [Luma](https://github.com/krystiangaleczka-tech/ios27-launcher-android), [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) i [Liquid Glass React](https://github.com/rdev/liquid-glass-react). Żaden z tych projektów nie jest zależnością Chatry.
+
 ## Font
 
 Inter 4.001 (OFL, `core/designsystem/INTER_OFL.txt`) w wagach 400–700, ten sam build co web font w pakiecie referencyjnym (G01).

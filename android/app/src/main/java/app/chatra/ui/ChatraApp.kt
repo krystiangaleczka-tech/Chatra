@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.chatra.core.designsystem.background.Backgrounds
 import app.chatra.core.designsystem.component.LocalReduceTransparency
 import app.chatra.core.designsystem.component.ProvideBackdrop
+import app.chatra.core.designsystem.component.rememberTabLens
 import app.chatra.core.designsystem.glass.backdropSource
 import app.chatra.core.designsystem.glass.rememberBackdrop
 import app.chatra.core.designsystem.theme.ChatraType
@@ -179,6 +180,9 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
         val screenBackdrop = rememberBackdrop()
         val listStates = remember { mutableMapOf<Tab, LazyListState>() }
         val savedScreens = rememberSaveableStateHolder()
+        val dock = MainDock(navigator.tab, rememberTabLens(navigator.tab.ordinal), navigator::select) {
+            navigator.push(Route.NewMessage())
+        }
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().backdropSource(screenBackdrop).then(
                 if (navigator.sheet != null) Modifier.clearAndSetSemantics {} else Modifier,
@@ -191,7 +195,7 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
                     contentKey = { it.tab.name + "/" + it.route },
                     label = "screen",
                 ) { target ->
-                    savedScreens.SaveableStateProvider(target.route.toString()) { Screen(target.route, navigator, listStates) }
+                    savedScreens.SaveableStateProvider(target.route.toString()) { Screen(target.route, navigator, listStates, dock) }
                 }
             }
             AnimatedVisibility(navigator.sheet != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(220))) {
@@ -223,9 +227,8 @@ private fun startStack(container: AppContainer): List<Route> =
     if (container.isDemo || container.smsRole.isHeld()) listOf(Route.Inbox) else listOf(Route.Start)
 
 @Composable
-private fun Screen(route: Route, navigator: Navigator, listStates: MutableMap<Tab, LazyListState>) {
+private fun Screen(route: Route, navigator: Navigator, listStates: MutableMap<Tab, LazyListState>, dock: MainDock) {
     val c = LocalContainer.current
-    val dock = MainDock(navigator.tab, navigator::select) { navigator.push(Route.NewMessage()) }
     val scope = rememberCoroutineScope()
     val popover = app.chatra.ui.common.LocalPopover.current
     var confirmAllRead by remember { mutableStateOf(0) }

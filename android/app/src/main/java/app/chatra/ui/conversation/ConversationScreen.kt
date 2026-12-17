@@ -75,6 +75,7 @@ import app.chatra.core.designsystem.component.Avatar
 import app.chatra.core.designsystem.component.GlassCircleButton
 import app.chatra.core.designsystem.component.GlassStyles
 import app.chatra.core.designsystem.component.GlassSurface
+import app.chatra.core.designsystem.component.glassPressable
 import app.chatra.core.designsystem.component.Shadows
 import app.chatra.core.designsystem.component.cssShadow
 import app.chatra.core.designsystem.component.pressable
@@ -662,7 +663,7 @@ private fun Composer(state: ConversationState, model: ConversationViewModel, onE
                     Box(
                         Modifier.size(36.dp).clip(CircleShape).background(if (state.canSend) ChatraColors.Accent else ChatraColors.Accent.copy(alpha = 0.4f))
                             .semantics { role = Role.Button; contentDescription = "Wyślij" }
-                            .pressable(model::send, enabled = state.canSend),
+                            .glassPressable(CircleShape, model::send, enabled = state.canSend),
                         contentAlignment = Alignment.Center,
                     ) { Icon(ChatraIcons.ArrowUp, 20.dp, Color.White, 2.4f) }
                 }
@@ -680,7 +681,7 @@ private fun SimChip(choice: SimChoice, onPick: () -> Unit) {
     }
     GlassSurface(
         GlassStyles.SimChip, RoundedCornerShape(16.dp),
-        Modifier.heightIn(min = 32.dp).semantics { role = Role.Button; contentDescription = "Wyślij z karty $label, zmień" }.pressable(onPick),
+        Modifier.heightIn(min = 32.dp).semantics { role = Role.Button; contentDescription = "Wyślij z karty $label, zmień" }.glassPressable(RoundedCornerShape(16.dp), onPick),
     ) {
         Row(Modifier.heightIn(min = 32.dp).padding(start = 8.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(ChatraIcons.Sim, 16.dp, ChatraColors.TextPrimary, 1.9f)

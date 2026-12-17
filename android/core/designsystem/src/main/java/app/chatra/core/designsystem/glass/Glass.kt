@@ -3,6 +3,7 @@ package app.chatra.core.designsystem.glass
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -25,16 +26,15 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
-import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -58,10 +58,11 @@ data class GlassStyle(
     val border: Color,
     val borderWidth: Dp = 1.dp,
     val topHighlight: Color = Color.Transparent,
+    val lens: GlassLens? = null,
 )
 
 /**
- * Szkło nad [backdrop]: scena → fragment pod panelem → rozmycie i saturacja → maska kształtu →
+ * Szkło nad [backdrop]: scena → fragment pod panelem → rozmycie, saturacja i refrakcja → maska kształtu →
  * gradient powierzchni → refleks → obramowanie → ostra treść. Treść nie jest rozmywana.
  * Przy [matte] (ograniczenie przezroczystości) rysowana jest tylko nieprzezroczysta powierzchnia.
  */
@@ -96,7 +97,7 @@ private class GlassNode(
     var shape: Shape,
     var style: GlassStyle,
     var matte: Boolean,
-) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode, CompositionLocalConsumerModifierNode {
+) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
 
     private var blurLayer: GraphicsLayer? = null
 
@@ -108,7 +109,8 @@ private class GlassNode(
      */
     private var shiftLayer: GraphicsLayer? = null
     private var position = Offset.Unspecified
-    private var effectFor: Triple<Float, Float, Float>? = null
+    private var effectFor: EffectKey? = null
+    private var lensFilter: LiquidLens? = null
 
     /** Ostatnio nagrana warstwa rozmycia (scena, rozmiar, skala, zapas); położenie nie należy do klucza. */
     private var recordedFor: RecordKey? = null
@@ -116,19 +118,16 @@ private class GlassNode(
     /** Zapas warstwy rozmycia z ostatniego rysowania (px) — potrzebny do przesunięcia sceny bez rysowania. */
     private var margin = Float.NaN
 
-    override fun onAttach() {
-        val graphics = currentValueOf(LocalGraphicsContext)
-        blurLayer = graphics.createGraphicsLayer()
-        shiftLayer = graphics.createGraphicsLayer()
-    }
+    override fun onDetach() = releaseLayers()
 
-    override fun onDetach() {
-        val graphics = currentValueOf(LocalGraphicsContext)
+    private fun releaseLayers() {
+        val graphics = requireGraphicsContext()
         blurLayer?.let(graphics::releaseGraphicsLayer)
         shiftLayer?.let(graphics::releaseGraphicsLayer)
         blurLayer = null
         shiftLayer = null
         effectFor = null
+        lensFilter = null
         recordedFor = null
         margin = Float.NaN
     }
@@ -156,34 +155,50 @@ private class GlassNode(
         val outline = shape.createOutline(size, layoutDirection, this)
         val path = outline.toPath()
         val source = backdrop
-        val layer = blurLayer
-        val shift = shiftLayer
-        if (!matte && source != null && layer != null && shift != null && source.recorded &&
+        // Płótno programowe nie obsługuje RenderEffect. Mat nie potrzebuje tekstur
+        // i przy zmianie ustawień może od razu oddać obie warstwy.
+        val opaque = matte || !drawContext.canvas.nativeCanvas.isHardwareAccelerated
+        if (opaque && blurLayer != null) releaseLayers()
+        if (!opaque && source != null && source.recorded &&
             source.positionInRoot.isSpecified && position.isSpecified
         ) {
-            drawBackdrop(source, layer, shift, path)
+            val layer = blurLayer ?: requireGraphicsContext().createGraphicsLayer().also { blurLayer = it }
+            val shift = shiftLayer ?: requireGraphicsContext().createGraphicsLayer().also { shiftLayer = it }
+            drawBackdrop(source, layer, shift, path, outline)
         }
-        val surface = if (matte) style.copy(from = style.from.copy(alpha = 1f), to = style.to.copy(alpha = 1f)) else style
+        val surface = if (opaque) style.copy(from = style.from.copy(alpha = 1f), to = style.to.copy(alpha = 1f)) else style
         drawOutline(outline, cssLinearGradient(surface.angleDegrees, size, surface.from, surface.to))
-        drawTopHighlight(path)
-        val stroke = style.borderWidth.toPx()
-        clipPath(path) { drawOutline(outline, style.border, style = Stroke(width = stroke * 2)) }
+        if (style.lens != null && !opaque) {
+            drawLiquidRim(outline, path, style.borderWidth.toPx())
+        } else {
+            drawTopHighlight(path)
+            clipPath(path) { drawOutline(outline, style.border, style = Stroke(width = style.borderWidth.toPx() * 2)) }
+        }
         drawContent()
     }
 
-    private fun DrawScope.drawBackdrop(source: Backdrop, layer: GraphicsLayer, shift: GraphicsLayer, clip: Path) {
-        val sigma = style.blur.toPx()
+    private fun DrawScope.drawBackdrop(source: Backdrop, layer: GraphicsLayer, shift: GraphicsLayer, clip: Path, outline: Outline) {
+        val lens = style.lens
+        val sigma = (lens?.blur ?: style.blur).toPx()
         val margin = ceil(sigma * 3f)
-        // Scena próbkowana w obniżonej rozdzielczości: przy σ 28–40 dp (≈ 100–140 px) rozmycie i tak usuwa
-        // szczegóły, a warstwa zajmuje 1/16 pamięci i pracy GPU (CH003). Po rozmyciu skalowana z powrotem.
-        val k = downsample(sigma)
-        val key = Triple(sigma, style.saturation, k)
+        // Zachowaj oszczędność CH003 także przy lżejszym rozmyciu. Ostry rant powstaje
+        // osobno, w pełnej rozdzielczości, podobnie jak tekst i ikony.
+        val k = if (lens == null) downsample(sigma) else lensScale(sigma, density)
+        val geometry = if (lens != null && outline is Outline.Rounded && Build.VERSION.SDK_INT >= 33) {
+            lensGeometry(outline.roundRect, lens.depth.toPx(), margin, k)
+        } else null
+        val key = EffectKey(sigma * k, style.saturation, geometry)
         if (effectFor != key) {
-            val r = sigmaToRadius(sigma * k)
-            layer.renderEffect = RenderEffect.createColorFilterEffect(
+            val r = sigmaToRadius(key.sigma)
+            val blurred = RenderEffect.createColorFilterEffect(
                 ColorMatrixColorFilter(ColorMatrix().apply { setToSaturation(style.saturation) }.values),
                 RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP),
-            ).asComposeRenderEffect()
+            )
+            val effect = if (geometry != null && Build.VERSION.SDK_INT >= 33) {
+                val filter = lensFilter ?: LiquidLens().also { lensFilter = it }
+                filter.applyTo(blurred, geometry)
+            } else blurred
+            layer.renderEffect = effect.asComposeRenderEffect()
             effectFor = key
         }
         val layerSize = IntSize(ceil((size.width + 2 * margin) * k).toInt(), ceil((size.height + 2 * margin) * k).toInt())
@@ -202,7 +217,12 @@ private class GlassNode(
         this@GlassNode.margin = margin
         shiftScene()
         clipPath(clip) {
-            translate(-margin, -margin) { scale(1f / k, 1f / k, pivot = Offset.Zero) { drawLayer(layer) } }
+            // Android 12 nie udostępnia RuntimeShader. Lekkie powiększenie wokół środka
+            // zachowuje głębię i nie przesuwa maski ani treści.
+            val zoom = if (lens != null && geometry == null) 1.035f else 1f
+            scale(zoom) {
+                translate(-margin, -margin) { scale(1f / k, 1f / k, pivot = Offset.Zero) { drawLayer(layer) } }
+            }
         }
     }
 
@@ -222,7 +242,29 @@ private class GlassNode(
     }
 }
 
+private data class EffectKey(val sigma: Float, val saturation: Float, val geometry: LensGeometry?)
+
 private data class RecordKey(val source: Backdrop, val sourceSize: IntSize, val size: IntSize, val scale: Float, val margin: Float)
+
+/** Maksymalnie 1,25 próbki na dp, nie mniej niż 1/4 rozdzielczości fizycznej. */
+internal fun lensScale(sigmaPx: Float, density: Float) = minOf(downsample(sigmaPx), (1.25f / density).coerceIn(.25f, 1f))
+
+/** Ostry refleks oraz cień wewnątrz obrysu. Także na Androidzie 12 i nad jednolitym tłem. */
+internal fun DrawScope.drawLiquidRim(outline: Outline, clip: Path, width: Float) {
+    val glint = Brush.linearGradient(
+        0f to Color.White,
+        .18f to Color.White.copy(alpha = .80f),
+        .42f to Color.White.copy(alpha = .12f),
+        .66f to Color.White.copy(alpha = .24f),
+        .91f to Color.White.copy(alpha = .88f),
+        1f to Color.White.copy(alpha = .42f),
+        end = Offset(size.width, size.height),
+    )
+    clipPath(clip) {
+        drawOutline(outline, Color(0x10203460), style = Stroke(width * 4.5f))
+        drawOutline(outline, glint, style = Stroke(width * 2f))
+    }
+}
 
 /**
  * Współczynnik próbkowania warstwy rozmycia: σ po zmniejszeniu ≥ 16 px (bez widocznych schodków przy

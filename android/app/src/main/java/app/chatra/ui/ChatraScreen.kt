@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.max
 import app.chatra.ui.appearance.drawConversationPhoto
 import app.chatra.core.designsystem.background.CssBackground
 import app.chatra.core.designsystem.background.drawCssBackground
+import app.chatra.core.designsystem.background.forAppearance
 import app.chatra.core.designsystem.component.ProvideBackdrop
 import app.chatra.core.designsystem.glass.backdropSource
 import app.chatra.core.designsystem.glass.rememberBackdrop
@@ -78,7 +79,7 @@ fun ChatraScreen(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val tokens = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current
-    val themedBackground = if (tokens.dark || tokens.contrast || tokens.composition != "Glass") CssBackground(tokens.background, emptyList()) else background
+    val themedBackground = remember(background, tokens) { background.forAppearance(tokens) }
     val resolvedBackground = app.chatra.ui.appearance.conversationBackground(themedBackground, tokens, app.chatra.ui.appearance.LocalConversationStyle.current)
     val photo = app.chatra.ui.appearance.rememberConversationPhoto()
     val scene = rememberBackdrop()

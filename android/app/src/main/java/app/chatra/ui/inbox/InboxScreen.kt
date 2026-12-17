@@ -89,11 +89,13 @@ import app.chatra.core.designsystem.component.Avatar
 import app.chatra.core.designsystem.component.GlassCircleButton
 import app.chatra.core.designsystem.component.GlassStyles
 import app.chatra.core.designsystem.component.GlassSurface
+import app.chatra.core.designsystem.component.GlassTabs
+import app.chatra.core.designsystem.component.glassPressable
+import app.chatra.core.designsystem.component.rememberTabLens
 import app.chatra.core.designsystem.component.Shadows
 import app.chatra.core.designsystem.component.SmallTag
 import app.chatra.core.designsystem.component.UnreadBadge
 import app.chatra.core.designsystem.component.cssShadow
-import app.chatra.core.designsystem.component.pressable
 import app.chatra.core.designsystem.icon.ChatraIcons
 import app.chatra.core.designsystem.icon.Icon
 import app.chatra.core.designsystem.theme.ChatraColors
@@ -337,7 +339,7 @@ private fun Header(onMore: (androidx.compose.ui.geometry.Rect) -> Unit) {
 private fun SearchField(onSearch: () -> Unit) {
     GlassSurface(
         GlassStyles.Control, RoundedCornerShape(23.dp),
-        Modifier.fillMaxWidth().heightIn(min = 46.dp).semantics { role = Role.Button; contentDescription = "Szukaj kontaktu, treści lub kodu" }.pressable(onSearch),
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).semantics { role = Role.Button; contentDescription = "Szukaj kontaktu, treści lub kodu" }.glassPressable(RoundedCornerShape(23.dp), onSearch),
         shadows = listOf(Shadows.Search),
     ) {
         Row(Modifier.heightIn(min = 46.dp).padding(start = 15.dp, end = 15.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -359,21 +361,24 @@ private fun Filter(filter: InboxFilter, unread: Int, onSelect: (InboxFilter) -> 
                 SegmentButton("Wszystkie", filter == InboxFilter.All, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { onSelect(InboxFilter.All) }
                 SegmentButton("Nieprzeczytane · $unread", filter == InboxFilter.Unread, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { onSelect(InboxFilter.Unread) }
             }
-        } else Row(Modifier.fillMaxSize().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            SegmentButton("Wszystkie", filter == InboxFilter.All, Modifier.weight(1f).fillMaxHeight()) { onSelect(InboxFilter.All) }
-            SegmentButton("Nieprzeczytane · $unread", filter == InboxFilter.Unread, Modifier.weight(1f).fillMaxHeight()) { onSelect(InboxFilter.Unread) }
+        } else {
+            val lens = rememberTabLens(filter.ordinal)
+            GlassTabs(lens, 2, 3.dp, { onSelect(InboxFilter.entries[it]) }, Modifier.fillMaxSize().padding(3.dp)) {
+                SegmentButton("Wszystkie", filter == InboxFilter.All, Modifier.weight(1f).fillMaxHeight(), lens != null) { onSelect(InboxFilter.All) }
+                SegmentButton("Nieprzeczytane · $unread", filter == InboxFilter.Unread, Modifier.weight(1f).fillMaxHeight(), lens != null) { onSelect(InboxFilter.Unread) }
+            }
         }
     }
 }
 
 @Composable
-private fun SegmentButton(text: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun SegmentButton(text: String, active: Boolean, modifier: Modifier, hasLens: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(17.dp)
     Box(
         modifier
-            .then(if (active) Modifier.cssShadow(shape, Shadows.SegmentThumb).clip(shape).background(app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.surface) else Modifier)
+            .then(if (active && !hasLens) Modifier.cssShadow(shape, Shadows.SegmentThumb).clip(shape).background(app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.surface) else Modifier)
             .semantics { role = Role.Tab; selected = active }
-            .pressable(onClick),
+            .glassPressable(shape, onClick),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(text, Modifier.padding(vertical = 4.dp), style = chatraText(15f, if (active) 600 else 500, color = if (active) ChatraColors.TextPrimary else ChatraColors.TextTertiary))

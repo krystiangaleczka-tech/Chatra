@@ -53,7 +53,6 @@ import app.chatra.core.designsystem.component.GlassSurface
 import app.chatra.core.designsystem.component.cssShadow
 import app.chatra.core.designsystem.component.pressable
 import app.chatra.core.designsystem.component.topHighlight
-import app.chatra.core.designsystem.glass.GlassStyle
 import app.chatra.core.designsystem.glass.cssLinearGradient
 import app.chatra.core.designsystem.icon.ChatraIcon
 import app.chatra.core.designsystem.icon.ChatraIcons
@@ -83,7 +82,7 @@ fun StartScreen(model: StartViewModel, onDone: () -> Unit, onPrivacy: () -> Unit
 private val Polish = Locale.forLanguageTag("pl-PL")
 private val Secondary @Composable get() = ChatraColors.TextSecondary
 
-private val LogoGlass = GlassStyle(28.dp, 1.7f, 160f, Color.White.copy(0.8f), Color.White.copy(0.5f), Color.White.copy(0.9f), topHighlight = Color.White.copy(0.95f))
+private val LogoGlass = GlassStyles.Control.copy(from = Color.White.copy(.8f), to = Color.White.copy(.5f), border = Color.White.copy(.9f))
 private val LogoShadow = CssShadow(10.dp, 30.dp, Color(27, 35, 74).copy(alpha = 0.14f))
 private val CardShadow = CssShadow(10.dp, 30.dp, Color(27, 35, 74).copy(alpha = 0.12f))
 private val CtaShadow = CssShadow(10.dp, 24.dp, Color(10, 60, 160).copy(alpha = 0.28f))
