@@ -46,6 +46,7 @@ jobs:
             adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e level 4 -e datatype none
             adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
             adb shell am instrument -w -e class app.chatra.ui.NewScreensCaptureTest -e capture true app.chatra.demo.test/androidx.test.runner.AndroidJUnitRunner | tee ../instrument.log
+            adb shell am instrument -w -e class app.chatra.ui.VoiceNoteCaptureTest -e capture true app.chatra.demo.test/androidx.test.runner.AndroidJUnitRunner | tee -a ../instrument.log
             adb shell am instrument -w -e class app.chatra.ui.GlassPerfTest -e perf true app.chatra.demo.test/androidx.test.runner.AndroidJUnitRunner | tee -a ../instrument.log
             mkdir -p ../screens
             adb pull /sdcard/Android/data/app.chatra.demo/files/screens/. ../screens/
