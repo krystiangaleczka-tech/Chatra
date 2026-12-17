@@ -163,7 +163,10 @@ fun ChatraApp(container: AppContainer, initial: Navigator?, onExit: () -> Unit, 
         }
     }
     val popover = remember { app.chatra.ui.common.PopoverState() }
+    // Soczewka docka nad przejściami ekranów: każda karta ma własny dock, a soczewka ma przejechać płynnie.
+    val dockLens = app.chatra.core.designsystem.component.rememberDockLens(navigator.tab.ordinal)
     CompositionLocalProvider(
+        app.chatra.core.designsystem.component.LocalDockLens provides dockLens,
         app.chatra.ui.common.LocalPopover provides popover,
         app.chatra.core.designsystem.theme.LocalAppearanceTokens provides tokens,
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(

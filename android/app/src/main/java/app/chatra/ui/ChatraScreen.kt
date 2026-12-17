@@ -17,8 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -90,15 +88,14 @@ fun ChatraScreen(
     val scene = rememberBackdrop()
     val page = rememberBackdrop()
     // Tło z warstwami radialnymi to kilka pełnoekranowych wypełnień gradientem w każdej klatce, w której
-    // przesuwa się treść (na A15 ≈ 2,5 ms GPU na klatkę). Jest statyczne, więc HWUI trzyma je jako gotową
-    // teksturę i tylko ją kopiuje. Szkło nadal próbkuje nagranie sceny, nie tę teksturę.
+    // przesuwa się treść (na A15 ≈ 2,5 ms GPU na klatkę), a dotąd także przy każdym rysowaniu panelu szkła,
+    // które je próbkuje. Jest statyczne, więc HWUI rasteryzuje je raz do tekstury, a ekran i szkło ją kopiują.
     val cacheScene = resolvedBackground.layers.isNotEmpty() || photo != null || silk != null
     Box(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().backdropSource(page)) {
             Box(
                 Modifier.fillMaxSize()
-                    .then(if (cacheScene) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier)
-                    .backdropSource(scene)
+                    .backdropSource(scene, cache = cacheScene)
                     .drawBehind {
                         if (silk != null) drawSilk(silk) else drawCssBackground(resolvedBackground)
                         drawConversationPhoto(photo, tokens.dark)

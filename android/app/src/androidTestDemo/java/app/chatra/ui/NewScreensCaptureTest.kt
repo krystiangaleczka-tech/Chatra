@@ -180,13 +180,29 @@ class NewScreensCaptureTest {
                 shot("25_liquid_glass_nacisk", settle = 4_000)
                 field.performTouchInput { cancel() }
             }
+            screen("S02") { dockLens("28_liquid_glass_soczewka_docka") }
             // Blok rozmów jak karta liquid-glass-react, w ciemnym motywie.
             runBlocking { store.update { it.copy(mode = ThemeMode.Dark) } }
             screen("S02") { shot("26_liquid_glass_skrzynka_ciemna", settle = 4_000) }
+            screen("S02") { dockLens("29_liquid_glass_soczewka_docka_ciemna") }
             // Tapeta jedwab ciemnego motywu także w zwykłym szkle, bez Liquid Glass.
             runBlocking { store.update { it.copy(liquid = it.liquid.copy(enabled = false)) } }
             screen("S02") { shot("27_ciemna_tapeta_skrzynka", settle = 4_000) }
         } finally { runBlocking { store.update { original } } }
+    }
+
+    /** Palec przytrzymany na docku i przesunięty z „Zaplanowane” w stronę „Ustawienia”: uniesiona soczewka. */
+    private fun dockLens(name: String) {
+        val dock = compose.onNodeWithContentDescription("Główne sekcje")
+        // Dock to rząd bez akcji 64 + odstępu 10; środkowa zakładka w połowie pigułki.
+        dock.performTouchInput {
+            val pill = width - (64 + 10).dp.toPx()
+            down(Offset(pill / 2f, centerY))
+            moveBy(Offset(pill / 6f, 0f))
+        }
+        compose.mainClock.advanceTimeBy(700)
+        shot(name, settle = 4_000)
+        dock.performTouchInput { cancel() }
     }
 
     private fun screen(id: String, block: () -> Unit) {

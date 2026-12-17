@@ -79,6 +79,10 @@ Opcja w Ustawienia → Wygląd (Android 13+). Optyka szkła (shader, pigment, zm
 
 Blok rozmów w skrzynce jest rysowany jak karta [liquid-glass-react](https://github.com/rdev/liquid-glass-react) (MIT, `core/designsystem/LIQUID_GLASS_REACT_MIT_LICENSE.txt`). Używa ustawień przykładu „User Info Card” i trybu polar z mapą przesunięć biblioteki. W obu motywach bez Over Light, jak karta polar w demie (`glass/LiquidCard.kt`). W ciemnym motywie karta jest przyciemniona czernią 40 % (dodatek Chatry), godziny są białe, a teksty na niej mają cień treści karty biblioteki (`0 2px 12px` czerń 40 %).
 
+Wybraną zakładkę docka znaczy w pełnym Liquid Glass soczewka (`component/DockLens.kt`), zachowaniem jak soczewka paska kart iOS 26 opisana przy LiquidLensView w [LiquidGlassKit](https://github.com/DnV1eX/LiquidGlassKit) (bez kodu tej biblioteki, która nie ma licencji). W spoczynku jest półprzezroczystą pigułką, w ciemnym motywie białą 14 %. Po dotknięciu unosi się w szkło, które powiększa ikony i tło pod sobą. Idzie za palcem, w ruchu się rozciąga, a po puszczeniu przejeżdża na zakładkę pod palcem i tam opada. Proste szkło, zwykłe szkło i tryb matowy mają pigułkę jak dotąd.
+
+Statyczne tło ekranu (gradienty jasnego motywu, tapeta, zdjęcie rozmowy) HWUI rasteryzuje raz do tekstury (`backdropSource(cache = true)`). Ekran i panele szkła próbkują tę teksturę zamiast odtwarzać gradienty przy każdym rysowaniu panelu.
+
 Ciemny motyw (z Liquid Glass i bez) ma tapetę „jedwab” launchera Luma (`ios27-launcher-android`, `Wallpaper.kt`, paleta domyślna) zamiast jednolitego koloru: `core/designsystem/.../background/Silk.kt`. Wysoki kontrast i własne tło rozmowy zostają bez tapety.
 
 ## CH019–CH021

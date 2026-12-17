@@ -40,11 +40,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.chatra.core.designsystem.glass.LocalLiquidGlass
+import app.chatra.core.designsystem.glass.liquidGlassSupported
 import app.chatra.core.designsystem.glass.onCard
 import app.chatra.core.designsystem.icon.ChatraIcon
 import app.chatra.core.designsystem.icon.ChatraIcons
 import app.chatra.core.designsystem.icon.Icon
 import app.chatra.core.designsystem.theme.ChatraColors
+import app.chatra.core.designsystem.theme.LocalAppearanceTokens
 import app.chatra.core.designsystem.theme.chatraText
 
 /** Odcień awatara: gradient 180° i kolor inicjałów z plansz. */
@@ -166,8 +169,18 @@ fun Dock(
             Modifier.weight(1f).height(dockHeight() - 2.dp),
             shadows = listOf(Shadows.Dock),
         ) {
-            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                tabs.forEachIndexed { i, tab -> DockItem(tab, i == selected) { onSelect(i) } }
+            // Pełne Liquid Glass: wybraną zakładkę znaczy soczewka (DockLens); poza nim pigułka jak dotąd.
+            val tokens = LocalAppearanceTokens.current
+            val matte = LocalReduceTransparency.current || tokens.matte
+            val glass = LocalLiquidGlass.current?.takeIf { !matte && !it.simple && liquidGlassSupported() }
+            val page = LocalBackdrop.current
+            if (glass != null && page != null) {
+                val lens = LocalDockLens.current ?: rememberDockLens(selected)
+                LensTabs(tabs.size, onSelect, lens, glass, page, tokens.dark) { i, select -> DockItem(tabs[i], i == selected, lens = true, select) }
+            } else {
+                Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    tabs.forEachIndexed { i, tab -> DockItem(tab, i == selected) { onSelect(i) } }
+                }
             }
         }
         Box(
@@ -186,16 +199,24 @@ fun Dock(
 }
 
 @Composable
-private fun RowScope.DockItem(tab: DockTab, active: Boolean, onClick: () -> Unit) {
+private fun RowScope.DockItem(tab: DockTab, active: Boolean, lens: Boolean = false, choose: () -> Unit) {
     val color = if (active) ChatraColors.Accent else ChatraColors.TextTertiary
     Column(
         Modifier
             .weight(1f)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(27.dp))
-            .then(if (active) Modifier.background(ChatraColors.white(0.85f)) else Modifier)
-            .semantics(mergeDescendants = true) { role = Role.Tab; selected = active }
-            .pressable(onClick),
+            .then(
+                // Z soczewką tło rysuje pasek, a dotyk obsługuje on sam; zostaje akcja dla czytnika ekranu.
+                if (lens) Modifier.semantics(mergeDescendants = true) {
+                    role = Role.Tab
+                    selected = active
+                    onClick { choose(); true }
+                } else Modifier
+                    .clip(RoundedCornerShape(27.dp))
+                    .then(if (active) Modifier.background(ChatraColors.white(0.85f)) else Modifier)
+                    .semantics(mergeDescendants = true) { role = Role.Tab; selected = active }
+                    .pressable(choose),
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
