@@ -86,17 +86,16 @@ data class LiquidCard(
 ) {
     companion object {
         /**
-         * Przykład „User Info Card” (wartości startowe dema) w trybie polar. Over Light: w ciemnym motywie
-         * włączone, w jasnym wyłączone. Suwaki Załamanie, Rozmycie i Rozszczepienie skalują wartości dema
+         * Przykład „User Info Card” (wartości startowe dema) w trybie polar, bez Over Light w obu motywach
+         * (w ciemnym Over Light czerniło kartę). Suwaki Załamanie, Rozmycie i Rozszczepienie skalują wartości dema
          * względem swoich domyślnych pozycji, więc przy ustawieniach domyślnych karta ma dokładnie wartości dema.
          */
-        fun of(glass: LiquidGlass, dark: Boolean, pointer: CardPointer?): LiquidCard {
+        fun of(glass: LiquidGlass, pointer: CardPointer?): LiquidCard {
             val defaults = LiquidGlass()
             return LiquidCard(
                 displacementScale = 100f * glass.refraction / defaults.refraction,
                 blurAmount = .5f * glass.blur / defaults.blur,
                 aberrationIntensity = 2f * glass.dispersion / defaults.dispersion,
-                overLight = dark,
                 pointer = pointer,
             )
         }

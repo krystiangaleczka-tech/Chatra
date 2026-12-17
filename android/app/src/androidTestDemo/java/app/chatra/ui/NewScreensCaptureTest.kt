@@ -180,7 +180,7 @@ class NewScreensCaptureTest {
                 shot("25_liquid_glass_nacisk", settle = 4_000)
                 field.performTouchInput { cancel() }
             }
-            // Blok rozmów jak karta liquid-glass-react: w ciemnym motywie z Over Light.
+            // Blok rozmów jak karta liquid-glass-react, w ciemnym motywie.
             runBlocking { store.update { it.copy(mode = ThemeMode.Dark) } }
             screen("S02") { shot("26_liquid_glass_skrzynka_ciemna", settle = 4_000) }
         } finally { runBlocking { store.update { original } } }
