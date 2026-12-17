@@ -94,7 +94,8 @@ fun Modifier.trackCardPointer(pointer: CardPointer): Modifier = pointerInput(poi
 /**
  * Parametry `<LiquidGlass>` dla karty: [displacementScale] siła przesunięcia przy krawędzi (px CSS → dp),
  * [blurAmount] rozmycie (`blur((overLight ? 12 : 4) + blurAmount · 32 px)`), [saturation] w %,
- * [aberrationIntensity] rozszczepienie kanałów, [overLight] przyciemnienie szkła.
+ * [aberrationIntensity] rozszczepienie kanałów, [overLight] przyciemnienie szkła. [shade]: dodatek Chatry, czarna
+ * warstwa o tej alfie nad szkłem (pod obramowaniem i treścią), dla czytelności tekstu w ciemnym motywie.
  */
 @Immutable
 data class LiquidCard(
@@ -103,20 +104,24 @@ data class LiquidCard(
     val saturation: Float = 140f,
     val aberrationIntensity: Float = 2f,
     val overLight: Boolean = false,
+    val shade: Float = 0f,
     val pointer: CardPointer? = null,
 ) {
     companion object {
         /**
          * Przykład „User Info Card” (wartości startowe dema) w trybie polar, bez Over Light w obu motywach
-         * (w ciemnym Over Light czerniło kartę). Suwaki Załamanie, Rozmycie i Rozszczepienie skalują wartości dema
-         * względem swoich domyślnych pozycji, więc przy ustawieniach domyślnych karta ma dokładnie wartości dema.
+         * (w ciemnym Over Light czerniło kartę). W ciemnym motywie karta jest przyciemniona czernią 30 % ([shade]),
+         * bo jasny tekst leżał na jasnej, załamanej tapecie. Suwaki Załamanie, Rozmycie i Rozszczepienie skalują
+         * wartości dema względem swoich domyślnych pozycji, więc przy ustawieniach domyślnych karta ma dokładnie
+         * wartości dema.
          */
-        fun of(glass: LiquidGlass, pointer: CardPointer?): LiquidCard {
+        fun of(glass: LiquidGlass, dark: Boolean, pointer: CardPointer?): LiquidCard {
             val defaults = LiquidGlass()
             return LiquidCard(
                 displacementScale = 100f * glass.refraction / defaults.refraction,
                 blurAmount = .5f * glass.blur / defaults.blur,
                 aberrationIntensity = 2f * glass.dispersion / defaults.dispersion,
+                shade = if (dark) .3f else 0f,
                 pointer = pointer,
             )
         }

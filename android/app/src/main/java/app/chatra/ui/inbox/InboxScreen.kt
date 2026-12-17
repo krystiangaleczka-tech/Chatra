@@ -339,7 +339,7 @@ private fun LiquidConversationCard(list: LazyListState, cardStart: Int, glass: L
     val inset = with(density) { CardInset.roundToPx() }
     val dark = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.dark
     val surface = remember(glass, dark, pointer) {
-        LiquidSurface(glass, .38f, dark, card = LiquidCard.of(glass, pointer))
+        LiquidSurface(glass, .38f, dark, card = LiquidCard.of(glass, dark, pointer))
     }
     Box(
         modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.layout { measurable, constraints ->

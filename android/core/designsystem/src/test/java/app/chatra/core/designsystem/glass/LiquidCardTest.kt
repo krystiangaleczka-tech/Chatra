@@ -8,13 +8,17 @@ import org.junit.Test
 class LiquidCardTest {
     @Test
     fun defaultSlidersGiveTheUserInfoCardOfTheDemo() {
-        val card = LiquidCard.of(LiquidGlass(), pointer = null)
+        val card = LiquidCard.of(LiquidGlass(), dark = false, pointer = null)
         assertEquals(100f, card.displacementScale, 1e-4f)
         assertEquals(.5f, card.blurAmount, 1e-6f)
         assertEquals(140f, card.saturation, 0f)
         assertEquals(2f, card.aberrationIntensity, 1e-5f)
-        // Karta polar dema bez Over Light, także w ciemnym motywie.
+        assertEquals(0f, card.shade, 0f)
+        // Karta polar dema bez Over Light, także w ciemnym motywie; tam przyciemniona czernią 30 %.
         assertEquals(false, card.overLight)
+        val dark = LiquidCard.of(LiquidGlass(), dark = true, pointer = null)
+        assertEquals(false, dark.overLight)
+        assertEquals(.3f, dark.shade, 0f)
     }
 
     @Test

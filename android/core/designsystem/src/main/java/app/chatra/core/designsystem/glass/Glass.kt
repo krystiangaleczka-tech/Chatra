@@ -417,6 +417,7 @@ private class GlassNode(
             opticsEffectFor = o
         }
         clipPath(path) { drawLayer(optics) }
+        if (card.shade > 0f) drawPath(path, Color.Black.copy(alpha = card.shade))
         drawCardRims(outline, path, cardRim(card.pointer?.offset ?: Offset.Zero))
     }
 
