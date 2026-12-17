@@ -89,6 +89,16 @@ import app.chatra.core.designsystem.component.Avatar
 import app.chatra.core.designsystem.component.GlassCircleButton
 import app.chatra.core.designsystem.component.GlassStyles
 import app.chatra.core.designsystem.component.GlassSurface
+import app.chatra.core.designsystem.component.LocalBackdrop
+import app.chatra.core.designsystem.component.LocalReduceTransparency
+import app.chatra.core.designsystem.glass.CardPointer
+import app.chatra.core.designsystem.glass.LiquidCard
+import app.chatra.core.designsystem.glass.LiquidGlass
+import app.chatra.core.designsystem.glass.LiquidSurface
+import app.chatra.core.designsystem.glass.LocalLiquidGlass
+import app.chatra.core.designsystem.glass.glass
+import app.chatra.core.designsystem.glass.liquidGlassSupported
+import app.chatra.core.designsystem.glass.trackCardPointer
 import app.chatra.core.designsystem.component.Shadows
 import app.chatra.core.designsystem.component.SmallTag
 import app.chatra.core.designsystem.component.UnreadBadge
@@ -160,7 +170,9 @@ fun InboxScreen(
         },
     ) {
         // Własny Box: zIndex szkła porządkuje je tylko względem listy, nie względem tła ekranu.
-        Box(Modifier.fillMaxSize()) {
+        val cardGlass = cardLiquidGlass()
+        val cardPointer = remember { app.chatra.core.designsystem.glass.CardPointer() }
+        Box(Modifier.fillMaxSize().then(if (cardGlass != null) Modifier.trackCardPointer(cardPointer) else Modifier)) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
@@ -183,7 +195,8 @@ fun InboxScreen(
                 conversationCard(state, rowContext)
             }
             // Mierzone po liście (czyta jej świeży układ w tym samym przebiegu), rysowane pod nią.
-            ConversationCardGlass(listState, cardStart, Modifier.zIndex(-1f))
+            if (cardGlass != null) LiquidConversationCard(listState, cardStart, cardGlass, cardPointer, Modifier.zIndex(-1f))
+            else ConversationCardGlass(listState, cardStart, Modifier.zIndex(-1f))
         }
     }
 }
@@ -292,6 +305,43 @@ private fun ConversationCardGlass(list: LazyListState, cardStart: Int, modifier:
             layout(width, height) { placeable.place(inset, geometry.top) }
         },
         shadows = listOf(Shadows.Card),
+    )
+}
+
+/**
+ * Liquid Glass (test): blok rozmów jak karta liquid-glass-react (przykład „User Info Card”, tryb polar,
+ * w ciemnym motywie Over Light). Bez trybu prostego, ograniczenia przezroczystości i poniżej Androida 13
+ * zostaje zwykła karta.
+ */
+@Composable
+private fun cardLiquidGlass(): LiquidGlass? {
+    val tokens = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current
+    val matte = LocalReduceTransparency.current || tokens.matte
+    return LocalLiquidGlass.current?.takeIf { !matte && !it.simple && liquidGlassSupported() }
+}
+
+/** Promień karty z przykładu biblioteki (`cornerRadius` 32). */
+private val LiquidCardShape = RoundedCornerShape(32.dp)
+
+/** Ten sam fragment karty co [ConversationCardGlass], rysowany jak karta liquid-glass-react; cień rysuje szkło. */
+@Composable
+private fun LiquidConversationCard(list: LazyListState, cardStart: Int, glass: LiquidGlass, pointer: CardPointer, modifier: Modifier) {
+    val density = LocalDensity.current
+    val overscan = with(density) { CardOverscan.roundToPx() }
+    val inset = with(density) { CardInset.roundToPx() }
+    val dark = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.dark
+    val surface = remember(glass, dark, pointer) {
+        LiquidSurface(glass, .38f, dark, card = LiquidCard.of(glass, dark, pointer))
+    }
+    Box(
+        modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.layout { measurable, constraints ->
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            val geometry = cardGeometry(list.layoutInfo, cardStart, overscan)
+                ?: return@layout layout(width, height) {}
+            val placeable = measurable.measure(Constraints.fixed((width - 2 * inset).coerceAtLeast(0), geometry.bottom - geometry.top))
+            layout(width, height) { placeable.place(inset, geometry.top) }
+        }.glass(LocalBackdrop.current, LiquidCardShape, GlassStyles.Card, liquid = surface),
     )
 }
 

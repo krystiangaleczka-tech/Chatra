@@ -77,6 +77,8 @@ Inter 4.001 (OFL, `core/designsystem/INTER_OFL.txt`) w wagach 400–700, ten sam
 
 Opcja w Ustawienia → Wygląd (Android 13+). Optyka szkła (shader, pigment, zmrożona kopia tła, ruch pod palcem) i podgląd z kroplą są przeniesione z launchera Luma (`ios27-launcher-android`, `GlassOptics.kt`, `Glass.kt`, `GlassPreview.kt`). Odczyt promieni narożników w `core/designsystem/.../glass/LiquidGlass.kt` pochodzi z [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache 2.0, `core/designsystem/LIQUID_GLASS_APACHE_LICENSE.txt`).
 
+Blok rozmów w skrzynce jest rysowany jak karta [liquid-glass-react](https://github.com/rdev/liquid-glass-react) (MIT, `core/designsystem/LIQUID_GLASS_REACT_MIT_LICENSE.txt`). Używa ustawień przykładu „User Info Card” i trybu polar z mapą przesunięć biblioteki. W ciemnym motywie ma włączone Over Light, w jasnym wyłączone (`glass/LiquidCard.kt`).
+
 ## CH019–CH021
 
 S10 pokazuje podsumowania z preferencji, aktywnych kart i liczników porządku.

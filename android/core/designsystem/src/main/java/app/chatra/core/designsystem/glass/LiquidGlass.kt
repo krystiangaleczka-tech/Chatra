@@ -86,6 +86,7 @@ data class LensRegion(val bounds: Rect, val trail: Float = 0f)
 /**
  * Szkło jednego panelu: ustawienia, siła pigmentu ([strength], jak `strength` w `glass()` launchera), tryb
  * ciemny, opcjonalny nacisk pod palcem i opcjonalny fragment węzła zamiast całego kształtu.
+ * [card]: panel rysowany jak karta liquid-glass-react zamiast optyki launchera (poza trybem prostym).
  */
 @Immutable
 data class LiquidSurface(
@@ -93,6 +94,7 @@ data class LiquidSurface(
     val strength: Float,
     val dark: Boolean,
     val motion: GlassMotion? = null,
+    val card: LiquidCard? = null,
     val region: ((Size) -> LensRegion)? = null,
 )
 

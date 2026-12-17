@@ -17,6 +17,7 @@ import app.chatra.ChatraApplication
 import app.chatra.MainActivity
 import app.chatra.core.designsystem.glass.liquidGlassSupported
 import app.chatra.core.model.LiquidGlassPrefs
+import app.chatra.core.model.ThemeMode
 import app.chatra.navigation.Navigator
 import app.chatra.navigation.Route
 import org.junit.Assume.assumeTrue
@@ -149,13 +150,13 @@ class NewScreensCaptureTest {
         val original = store.value.value
         try {
             runBlocking { store.update { it.copy(liquid = LiquidGlassPrefs(enabled = true)) } }
-            screen("S02") { shot("23_liquid_glass_skrzynka") }
+            screen("S02") { shot("23_liquid_glass_skrzynka", settle = 4_000) }
             screen("S03") {
                 // Rozmowa, karta SIM i szkic wczytują się po pierwszej klatce, jak w s05.
                 compose.waitUntil(10_000) {
                     listOf("4 zdjęcia · oryginał", "SIM 1", "Jasne, wyślę w oryginale.").all { text -> compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
                 }
-                shot("24_liquid_glass_rozmowa")
+                shot("24_liquid_glass_rozmowa", settle = 4_000)
             }
             screen("S09") {
                 compose.onNodeWithText("Przesuń soczewkę po wzorze", substring = true).performScrollTo()
@@ -176,9 +177,12 @@ class NewScreensCaptureTest {
                 field.performTouchInput { down(centerLeft + Offset(width * .6f, 0f)) }
                 // Sprężyny nacisku ruszają dopiero, gdy zegar testu idzie naprzód.
                 compose.mainClock.advanceTimeBy(700)
-                shot("25_liquid_glass_nacisk")
+                shot("25_liquid_glass_nacisk", settle = 4_000)
                 field.performTouchInput { cancel() }
             }
+            // Blok rozmów jak karta liquid-glass-react: w ciemnym motywie z Over Light.
+            runBlocking { store.update { it.copy(mode = ThemeMode.Dark) } }
+            screen("S02") { shot("26_liquid_glass_skrzynka_ciemna", settle = 4_000) }
         } finally { runBlocking { store.update { original } } }
     }
 
@@ -187,9 +191,10 @@ class NewScreensCaptureTest {
         ActivityScenario.launch<MainActivity>(intent).use { compose.waitForIdle(); block() }
     }
 
-    private fun shot(name: String) {
+    /** [settle]: czas na dorysowanie klatki; szkło Liquid Glass na emulatorze bez GPU rysuje się kilka sekund. */
+    private fun shot(name: String, settle: Long = 1_200) {
         compose.waitForIdle()
-        Thread.sleep(1_200)
+        Thread.sleep(settle)
         save(name, requireNotNull(instrumentation.uiAutomation.takeScreenshot()) { "Brak zrzutu $name" })
     }
 
