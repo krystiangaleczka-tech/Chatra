@@ -33,7 +33,7 @@ import app.chatra.core.designsystem.glass.glass
 import app.chatra.core.designsystem.icon.ChatraIcon
 import app.chatra.core.designsystem.icon.Icon
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
+import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -62,10 +62,11 @@ internal class Hatch(private val left: List<Boolean>, done: Boolean) {
     val buttons = mutableStateListOf<Rect>().apply { repeat(left.size) { add(Rect.Zero) } }
 
     suspend fun run(delays: List<Long>) = coroutineScope {
-        delay(Start)
+        val start = withFrameMillis { it }
         progress.indices.forEach { i ->
             launch {
-                delay(delays[i])
+                // Czekanie na zegarze klatek (nie `delay`): w testach idzie razem z zegarem Compose.
+                while (withFrameMillis { it } - start < Start + delays[i]) Unit
                 coroutineScope {
                     launch { progress[i].animateTo(1f, Pop) }
                     trailing[i].animateTo(1f, Follow)
