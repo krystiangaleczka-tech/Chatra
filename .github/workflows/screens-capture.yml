@@ -3,7 +3,7 @@ name: Zrzuty nowych ekranów
 on:
   push:
     branches: [claude/ecstatic-einstein-42dduo]
-    paths: [".github/workflows/screens-capture.yml", "android/app/src/androidTestDemo/**"]
+    paths: [".github/workflows/screens-capture.yml", "android/app/src/androidTestDemo/**", "android/app/src/main/**", "android/core/designsystem/src/main/**"]
 permissions:
   contents: read
 jobs:
