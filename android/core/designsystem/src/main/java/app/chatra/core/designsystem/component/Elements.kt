@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.chatra.core.designsystem.glass.onCard
 import app.chatra.core.designsystem.icon.ChatraIcon
 import app.chatra.core.designsystem.icon.ChatraIcons
 import app.chatra.core.designsystem.icon.Icon
@@ -105,7 +106,7 @@ fun UnreadBadge(count: Int, contentDescription: String, color: Color = ChatraCol
 @Composable
 fun SmallTag(text: String, modifier: Modifier = Modifier) {
     Box(modifier.clip(RoundedCornerShape(9.dp)).background(ChatraColors.Ink07).padding(horizontal = 7.dp, vertical = 2.dp)) {
-        BasicText(text, style = chatraText(11f, 600, color = ChatraColors.TextTertiary))
+        BasicText(text, style = chatraText(11f, 600, color = ChatraColors.TextTertiary).onCard())
     }
 }
 

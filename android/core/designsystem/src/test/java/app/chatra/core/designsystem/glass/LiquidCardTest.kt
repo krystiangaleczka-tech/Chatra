@@ -48,4 +48,14 @@ class LiquidCardTest {
         assertEquals(.10f, cardRim(Offset(0f, -100f)).first, 1e-6f)
         assertEquals(.90f, cardRim(Offset(0f, 100f)).second, 1e-6f)
     }
+
+    @Test
+    fun textShadowIsTheCssTextShadowOfTheCard() {
+        // 0 2px 12px rgba(0,0,0,.4) przy gęstości 2,625: σ = 6 dp = 15,75 px, promień Skia = (σ − 0,5) / 0,57735.
+        val shadow = cardTextShadow(2.625f)
+        assertEquals(.4f, shadow.color.alpha, 1e-2f)
+        assertEquals(0f, shadow.color.red, 0f)
+        assertEquals(Offset(0f, 5.25f), shadow.offset)
+        assertEquals(26.414f, shadow.blurRadius, 1e-2f)
+    }
 }

@@ -34,16 +34,21 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
 import app.chatra.core.designsystem.R
 import kotlin.math.max
 import kotlin.math.min
@@ -57,6 +62,22 @@ class CardPointer {
     var offset by mutableStateOf(Offset.Zero)
         internal set
 }
+
+/**
+ * `text-shadow` treści karty biblioteki bez Over Light: `0 2px 12px rgba(0,0,0,.4)`. Rozmycie CSS 12 px to
+ * σ 6 px; cień tekstu Androida bierze promień r, z którego Skia liczy σ = 0,57735 · r + 0,5.
+ */
+fun cardTextShadow(density: Float): Shadow {
+    val sigma = 6f * density
+    return Shadow(Color.Black.copy(alpha = .4f), Offset(0f, 2f * density), (sigma - .5f) / .57735f)
+}
+
+/** Cień tekstów leżących na karcie; null (bez cienia) poza nią. */
+val LocalCardTextShadow = staticCompositionLocalOf<Shadow?> { null }
+
+/** Styl tekstu z cieniem karty, gdy tekst leży na karcie z [LocalCardTextShadow]. */
+@Composable
+fun TextStyle.onCard(): TextStyle = LocalCardTextShadow.current?.let { copy(shadow = it) } ?: this
 
 /** `mouseContainer`: śledzi palec na całym kontenerze, nie zabierając zdarzeń liście ani przyciskom. */
 fun Modifier.trackCardPointer(pointer: CardPointer): Modifier = pointerInput(pointer) {

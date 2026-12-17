@@ -47,6 +47,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -65,6 +66,9 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
+import app.chatra.core.designsystem.glass.LocalCardTextShadow
+import app.chatra.core.designsystem.glass.cardTextShadow
+import app.chatra.core.designsystem.glass.onCard
 import app.chatra.core.designsystem.glass.GlassStyle
 import kotlin.math.PI
 import kotlin.math.abs
@@ -172,8 +176,12 @@ fun InboxScreen(
         // Własny Box: zIndex szkła porządkuje je tylko względem listy, nie względem tła ekranu.
         val cardGlass = cardLiquidGlass()
         val cardPointer = remember { app.chatra.core.designsystem.glass.CardPointer() }
+        // Ciemny motyw: jasny tekst na jasnym, załamanym tle karty dostaje cień treści karty biblioteki.
+        val cardDark = app.chatra.core.designsystem.theme.LocalAppearanceTokens.current.dark
+        val density = LocalDensity.current.density
+        val cardShadow = remember(cardGlass != null, cardDark, density) { if (cardGlass != null && cardDark) cardTextShadow(density) else null }
         Box(Modifier.fillMaxSize().then(if (cardGlass != null) Modifier.trackCardPointer(cardPointer) else Modifier)) {
-            LazyColumn(
+            CompositionLocalProvider(LocalCardTextShadow provides cardShadow) { LazyColumn(
                 Modifier.fillMaxSize(),
                 state = listState,
                 flingBehavior = app.chatra.ui.common.rememberChatraFling(),
@@ -193,7 +201,7 @@ fun InboxScreen(
                 item("search") { Box(Modifier.padding(bottom = SectionGap)) { SearchField(onSearch) } }
                 item("filter") { Box(Modifier.padding(bottom = SectionGap)) { Filter(state.filter, state.unreadConversations, model::setFilter) } }
                 conversationCard(state, rowContext)
-            }
+            } }
             // Mierzone po liście (czyta jej świeży układ w tym samym przebiegu), rysowane pod nią.
             if (cardGlass != null) LiquidConversationCard(listState, cardStart, cardGlass, cardPointer, Modifier.zIndex(-1f))
             else ConversationCardGlass(listState, cardStart, Modifier.zIndex(-1f))
@@ -436,12 +444,12 @@ private fun GroupLabel(text: String, divider: Boolean) {
         Modifier.fillMaxWidth()
             .then(if (divider) Modifier.drawTopLine(ChatraColors.Ink07) else Modifier)
             .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 4.dp),
-    ) { BasicText(text.uppercase(), style = ChatraType.SectionLabel) }
+    ) { BasicText(text.uppercase(), style = ChatraType.SectionLabel.onCard()) }
 }
 
 @Composable
 private fun EmptyLine(text: String) {
-    BasicText(text, Modifier.padding(18.dp), style = ChatraType.Preview)
+    BasicText(text, Modifier.padding(18.dp), style = ChatraType.Preview.onCard())
 }
 
 /** Zależności wierszy wspólne dla całej listy (CH069). */
@@ -562,17 +570,17 @@ private fun ConversationRow(row: ConversationSummary, context: RowContext) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        BasicText(row.title, Modifier.weight(1f, fill = false), style = if (unread) ChatraType.ContactNameUnread else ChatraType.ContactName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText(row.title, Modifier.weight(1f, fill = false), style = (if (unread) ChatraType.ContactNameUnread else ChatraType.ContactName).onCard(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (row.pinned) Box(Modifier.semantics { contentDescription = "Przypięta" }) { Icon(ChatraIcons.Pin, 13.dp, ChatraColors.TextSecondary, 2f) }
                         if (muted) SmallTag("Wyciszona")
                         if (ConversationSummary.Tag.Code in row.tags) SmallTag("Kod")
                     }
                     BasicText(
                         formatListTime(row.lastActivity),
-                        style = if (unread) chatraText(13f, 600) else chatraText(13f, color = ChatraColors.TextSecondary),
+                        style = (if (unread) chatraText(13f, 600) else chatraText(13f, color = ChatraColors.TextSecondary)).onCard(),
                     )
                 }
-                if (!container.referenceFrame && row.isUnknownSender) BasicText("Nieznany nadawca", style = ChatraType.Meta)
+                if (!container.referenceFrame && row.isUnknownSender) BasicText("Nieznany nadawca", style = ChatraType.Meta.onCard())
                 Preview(row, unread)
             }
         }
@@ -604,14 +612,14 @@ private fun Preview(row: ConversationSummary, unread: Boolean) {
     when (val p = row.preview) {
         is Preview.SendFailed -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(ChatraIcons.Alert, 15.dp, ChatraColors.Error, 2.2f)
-            BasicText("Nie wysłano. Dotknij, aby ponowić.", style = chatraText(14f, 600, 19f, color = ChatraColors.Error))
+            BasicText("Nie wysłano. Dotknij, aby ponowić.", style = chatraText(14f, 600, 19f, color = ChatraColors.Error).onCard())
         }
         is Preview.Draft -> BasicText(
             buildAnnotatedString {
                 withStyle(SpanStyle(color = ChatraColors.Draft, fontWeight = FontWeight.W600)) { append("Szkic: ") }
                 append(p.text)
             },
-            style = ChatraType.Preview, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = ChatraType.Preview.onCard(), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         is Preview.Text -> {
             val text = if (p.senderPrefix != null) "${p.senderPrefix}: ${p.text}" else p.text
@@ -624,7 +632,7 @@ private fun Preview(row: ConversationSummary, unread: Boolean) {
                     }
                     BasicText(
                         text,
-                        style = if (unread) ChatraType.PreviewUnread else ChatraType.Preview,
+                        style = (if (unread) ChatraType.PreviewUnread else ChatraType.Preview).onCard(),
                         maxLines = if (singleLine) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
