@@ -3,11 +3,8 @@ package app.chatra.ui
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
-import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityWindowInfo
-import android.accessibilityservice.AccessibilityServiceInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,18 +33,11 @@ class VoiceNoteCaptureTest {
 
     @Test fun recordSendAndPlay() {
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.RECORD_AUDIO)
-        val intent = Intent(context, MainActivity::class.java).putExtra("screen", "S03").putExtra("frame", false)
+        // Rozmowa bez szkicu: pole jest puste od razu, więc nie trzeba go czyścić (to wysuwało klawiaturę).
+        val intent = Intent(context, MainActivity::class.java).putExtra("screen", "S02").putExtra("frame", false)
         ActivityScenario.launch<MainActivity>(intent).use {
-            val field = waitFor("Wiadomość SMS do")
-            // Rozmowa S03 ma szkic tekstu; głosówkę nagrywa się z pustego pola.
-            field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
-            })
-            // Wyczyszczenie ustawia fokus i wysuwa klawiaturę; chowamy ją, żeby palec trafił w pole, a nie w klawiaturę.
-            Thread.sleep(1_000)
-            if (keyboardShown()) shell("input keyevent KEYCODE_BACK")
-            waitUntil { !keyboardShown() }
-            val center = settledBounds("Wiadomość SMS do").let { it.centerX() to it.centerY() }
+            tap(waitFor("Kasia Zielińska"))
+            val center = settledBounds("Wiadomość SMS do Kasia").let { it.centerX() to it.centerY() }
             val finger = thread { shell("input swipe ${center.first} ${center.second} ${center.first} ${center.second} 3500") }
             Thread.sleep(2_600)
             shot("30_glosowka_nagrywanie")
@@ -69,7 +59,7 @@ class VoiceNoteCaptureTest {
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: return emptyList()
         val found = mutableListOf<AccessibilityNodeInfo>()
         fun walk(node: AccessibilityNodeInfo) {
-            if (node.contentDescription?.toString()?.startsWith(description) == true) found += node
+            if (node.contentDescription?.toString()?.startsWith(description) == true || node.text?.toString() == description) found += node
             for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
         }
         walk(root)
@@ -91,12 +81,6 @@ class VoiceNoteCaptureTest {
     }
 
     private fun bounds(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
-
-    private fun keyboardShown(): Boolean {
-        val automation = instrumentation.uiAutomation
-        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
-        return automation.windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-    }
 
     /** Położenie elementu, gdy przestało się zmieniać (pasek wraca na dół po schowaniu klawiatury). */
     private fun settledBounds(description: String): Rect {
