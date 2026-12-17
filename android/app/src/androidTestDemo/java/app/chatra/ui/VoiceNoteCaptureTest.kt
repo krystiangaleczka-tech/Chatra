@@ -45,7 +45,11 @@ class VoiceNoteCaptureTest {
             waitFor("Usuń głosówkę")
             Thread.sleep(1_500)
             shot("31_glosowka_w_szkicu")
-            tap(waitFor("Wyślij"))
+            // Rozmowa z Kasią nie ma jeszcze wybranej karty; bez niej „Wyślij” jest wyłączone.
+            tap(waitFor("Wyślij z karty"))
+            tap(waitFor("SIM 1"))
+            Thread.sleep(1_500)
+            tap(waitFor("Wyślij", exact = true))
             waitUntil { find("Usuń głosówkę").isEmpty() && find("Odtwórz głosówkę").isNotEmpty() }
             Thread.sleep(1_500)
             shot("32_glosowka_w_rozmowie")
@@ -55,20 +59,22 @@ class VoiceNoteCaptureTest {
         }
     }
 
-    private fun find(description: String): List<AccessibilityNodeInfo> {
+    /** Elementy, których opis lub tekst zaczyna się od [description] (albo jest mu równy, gdy [exact]). */
+    private fun find(description: String, exact: Boolean = false): List<AccessibilityNodeInfo> {
         val root = instrumentation.uiAutomation.rootInActiveWindow ?: return emptyList()
         val found = mutableListOf<AccessibilityNodeInfo>()
         fun walk(node: AccessibilityNodeInfo) {
-            if (node.contentDescription?.toString()?.startsWith(description) == true || node.text?.toString() == description) found += node
+            val labels = listOfNotNull(node.contentDescription?.toString(), node.text?.toString())
+            if (labels.any { if (exact) it == description else it.startsWith(description) }) found += node
             for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
         }
         walk(root)
         return found
     }
 
-    private fun waitFor(description: String): AccessibilityNodeInfo {
+    private fun waitFor(description: String, exact: Boolean = false): AccessibilityNodeInfo {
         var node: AccessibilityNodeInfo? = null
-        waitUntil { node = find(description).firstOrNull(); node != null }
+        waitUntil { node = find(description, exact).firstOrNull(); node != null }
         return requireNotNull(node)
     }
 
