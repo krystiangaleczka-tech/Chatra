@@ -75,7 +75,7 @@ Inter 4.001 (OFL, `core/designsystem/INTER_OFL.txt`) w wagach 400–700, ten sam
 
 ## Liquid Glass (test)
 
-Opcja w Ustawienia → Wygląd (Android 13+). SDF zaokrąglonego prostokąta w `core/designsystem/.../glass/LiquidGlass.kt` pochodzi z [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache 2.0, `core/designsystem/LIQUID_GLASS_APACHE_LICENSE.txt`). Model światła napisano od nowa na wzór LiquidGlassKit (bez licencji, więc bez kopiowania kodu), a suwaki na wzór liquid-glass-react (MIT).
+Opcja w Ustawienia → Wygląd (Android 13+). Optyka szkła (shader, pigment, zmrożona kopia tła, ruch pod palcem) i podgląd z kroplą są przeniesione z launchera Luma (`ios27-launcher-android`, `GlassOptics.kt`, `Glass.kt`, `GlassPreview.kt`). Odczyt promieni narożników w `core/designsystem/.../glass/LiquidGlass.kt` pochodzi z [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (Apache 2.0, `core/designsystem/LIQUID_GLASS_APACHE_LICENSE.txt`).
 
 ## CH019–CH021
 

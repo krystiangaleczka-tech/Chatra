@@ -4,19 +4,21 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawOutline
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -45,6 +48,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -68,15 +72,15 @@ data class GlassStyle(
  * Szkło nad [backdrop]: scena → fragment pod panelem → rozmycie i saturacja → maska kształtu →
  * gradient powierzchni → refleks → obramowanie → ostra treść. Treść nie jest rozmywana.
  * Przy [matte] (ograniczenie przezroczystości) rysowana jest tylko nieprzezroczysta powierzchnia.
- * [liquid] (test, Android 13+): soczewka załamująca światło na krawędziach po rozmyciu, odblask krawędzi
- * oraz krycie i rozmycie skalowane suwakami; dla kształtów spoza CornerBasedShape tylko krycie i rozmycie.
+ * [liquid] (test, Android 13+): zamiast tego szkło launchera Luma — optyka nad ostrą i zmrożoną kopią
+ * sceny, pigment i refleksy z shadera; gradient, refleks u góry i obramowanie stylu nie są wtedy rysowane.
  */
 fun Modifier.glass(
     backdrop: Backdrop?,
     shape: Shape,
     style: GlassStyle,
     matte: Boolean = false,
-    liquid: LiquidGlass? = null,
+    liquid: LiquidSurface? = null,
 ): Modifier = this then GlassElement(backdrop, shape, style, matte, liquid)
 
 private data class GlassElement(
@@ -84,7 +88,7 @@ private data class GlassElement(
     val shape: Shape,
     val style: GlassStyle,
     val matte: Boolean,
-    val liquid: LiquidGlass?,
+    val liquid: LiquidSurface?,
 ) : ModifierNodeElement<GlassNode>() {
     override fun create() = GlassNode(backdrop, shape, style, matte, liquid)
     override fun update(node: GlassNode) {
@@ -105,7 +109,7 @@ private class GlassNode(
     var shape: Shape,
     var style: GlassStyle,
     var matte: Boolean,
-    var liquid: LiquidGlass?,
+    var liquid: LiquidSurface?,
 ) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode, CompositionLocalConsumerModifierNode {
 
     private var blurLayer: GraphicsLayer? = null
@@ -118,13 +122,18 @@ private class GlassNode(
      */
     private var shiftLayer: GraphicsLayer? = null
     private var position = Offset.Unspecified
-    private var effectFor: EffectKey? = null
+    private var effectFor: Triple<Float, Float, Float>? = null
 
     /** Ostatnio nagrana warstwa rozmycia (scena, rozmiar, skala, zapas); położenie nie należy do klucza. */
     private var recordedFor: RecordKey? = null
 
     /** Zapas warstwy rozmycia z ostatniego rysowania (px) — potrzebny do przesunięcia sceny bez rysowania. */
     private var margin = Float.NaN
+
+    /** Liquid Glass: ostra i zmrożona kopia sceny obok siebie, z przebiegiem optyki jako efektem warstwy. */
+    private var opticsLayer: GraphicsLayer? = null
+    private var opticsRecordedFor: OpticsRecord? = null
+    private var opticsEffectFor: Optics? = null
 
     override fun onAttach() {
         val graphics = currentValueOf(LocalGraphicsContext)
@@ -134,12 +143,16 @@ private class GlassNode(
 
     override fun onDetach() {
         val graphics = currentValueOf(LocalGraphicsContext)
+        opticsLayer?.let(graphics::releaseGraphicsLayer)
         blurLayer?.let(graphics::releaseGraphicsLayer)
         shiftLayer?.let(graphics::releaseGraphicsLayer)
+        opticsLayer = null
         blurLayer = null
         shiftLayer = null
         effectFor = null
         recordedFor = null
+        opticsRecordedFor = null
+        opticsEffectFor = null
         margin = Float.NaN
     }
 
@@ -163,71 +176,63 @@ private class GlassNode(
     }
 
     override fun ContentDrawScope.draw() {
+        val surface = liquid
+        if (surface != null && !matte && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            drawLiquid(surface)
+            drawContent()
+            return
+        }
         val outline = shape.createOutline(size, layoutDirection, this)
         val path = outline.toPath()
         val source = backdrop
         val layer = blurLayer
         val shift = shiftLayer
-        val tuning = liquid?.takeIf { !matte && liquidGlassSupported() }
-        val radii = tuning?.let { cornerRadii(shape, size, layoutDirection, this) }
         if (!matte && source != null && layer != null && shift != null && source.recorded &&
             source.positionInRoot.isSpecified && position.isSpecified
         ) {
-            drawBackdrop(source, layer, shift, path, tuning, radii)
+            drawBackdrop(source, layer, shift, path)
         }
-        val surface = when {
-            matte -> style.copy(from = style.from.copy(alpha = 1f), to = style.to.copy(alpha = 1f))
-            tuning != null -> style.copy(
-                from = style.from.copy(alpha = (style.from.alpha * tuning.fillScale).coerceAtMost(1f)),
-                to = style.to.copy(alpha = (style.to.alpha * tuning.fillScale).coerceAtMost(1f)),
-            )
-            else -> style
-        }
-        drawOutline(outline, cssLinearGradient(surface.angleDegrees, size, surface.from, surface.to))
-        if (radii != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // Odblask krawędzi w pełnej rozdzielczości; pas najwyżej 16 dp, w małych kontrolkach do środka.
-            val rim = min(16.dp.toPx(), size.minDimension / 2f)
-            clipPath(path) { drawRect(ShaderBrush(LiquidShaders.highlight(size, radii, rim)), blendMode = BlendMode.Plus) }
-        }
+        val surfaceStyle = if (matte) style.copy(from = style.from.copy(alpha = 1f), to = style.to.copy(alpha = 1f)) else style
+        drawOutline(outline, cssLinearGradient(surfaceStyle.angleDegrees, size, surfaceStyle.from, surfaceStyle.to))
         drawTopHighlight(path)
         val stroke = style.borderWidth.toPx()
         clipPath(path) { drawOutline(outline, style.border, style = Stroke(width = stroke * 2)) }
         drawContent()
     }
 
-    private fun DrawScope.drawBackdrop(
+    private fun DrawScope.drawBackdrop(source: Backdrop, layer: GraphicsLayer, shift: GraphicsLayer, clip: Path) {
+        val sigma = style.blur.toPx()
+        val (margin, k) = prepareBlur(source, layer, shift, sigma, style.saturation, 0f)
+        clipPath(clip) {
+            translate(-margin, -margin) { scale(1f / k, 1f / k, pivot = Offset.Zero) { drawLayer(layer) } }
+        }
+    }
+
+    /**
+     * Nagrywa warstwę rozmycia sceny pod panelem (σ [sigma] px, saturacja [saturation], zapas co najmniej
+     * [minMargin]) i zwraca jej zapas oraz skalę. Saturacja 1 i σ ≤ 0,5 px pomijają odpowiednie filtry.
+     */
+    private fun DrawScope.prepareBlur(
         source: Backdrop,
         layer: GraphicsLayer,
         shift: GraphicsLayer,
-        clip: Path,
-        tuning: LiquidGlass?,
-        radii: CornerRadii?,
-    ) {
-        val sigma = style.blur.toPx() * (tuning?.blurScale ?: 1f)
-        val margin = ceil(sigma * 3f)
+        sigma: Float,
+        saturation: Float,
+        minMargin: Float,
+    ): Pair<Float, Float> {
+        val margin = max(ceil(sigma * 3f), minMargin)
         // Scena próbkowana w obniżonej rozdzielczości: przy σ 28–40 dp (≈ 100–140 px) rozmycie i tak usuwa
         // szczegóły, a warstwa zajmuje 1/16 pamięci i pracy GPU (CH003). Po rozmyciu skalowana z powrotem.
         val k = downsample(sigma)
-        // Soczewka Liquid Glass liczona na tej samej (zmniejszonej) warstwie, po rozmyciu: kilka próbek na
-        // piksel warstwy zamiast osobnego przebiegu w pełnej rozdzielczości. Pas krawędzi jak w launcherze
-        // Luma: 34 % krótszego boku, najwyżej 17 dp.
-        val lens = if (tuning != null && radii != null && tuning.lens) {
-            val thickness = min(17.dp.toPx(), size.minDimension * .34f)
-            LensKey(size.width, size.height, radii, thickness, thickness * tuning.refraction, .35f * tuning.dispersion.coerceIn(0f, 1f))
-        } else null
-        val key = EffectKey(sigma, style.saturation, k, lens)
+        val key = Triple(sigma, saturation, k)
         if (effectFor != key) {
             val r = sigmaToRadius(sigma * k)
-            val saturation = ColorMatrixColorFilter(ColorMatrix().apply { setToSaturation(style.saturation) }.values)
-            // Liquid Glass przy rozmyciu 0 % nie rozmywa wcale; zerowego promienia nie podajemy do HWUI.
-            val blur = if (r > 0f) {
-                RenderEffect.createColorFilterEffect(saturation, RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP))
-            } else RenderEffect.createColorFilterEffect(saturation)
-            layer.renderEffect = (
-                if (lens != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    RenderEffect.createChainEffect(LiquidShaders.lens(lens, margin, k), blur)
-                } else blur
-            ).asComposeRenderEffect()
+            val blur = if (r > 0f) RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP) else null
+            layer.renderEffect = when {
+                saturation == 1f -> blur
+                blur == null -> RenderEffect.createColorFilterEffect(saturationFilter(saturation))
+                else -> RenderEffect.createColorFilterEffect(saturationFilter(saturation), blur)
+            }?.asComposeRenderEffect()
             effectFor = key
         }
         val layerSize = IntSize(ceil((size.width + 2 * margin) * k).toInt(), ceil((size.height + 2 * margin) * k).toInt())
@@ -245,9 +250,101 @@ private class GlassNode(
         }
         this@GlassNode.margin = margin
         shiftScene()
-        clipPath(clip) {
-            translate(-margin, -margin) { scale(1f / k, 1f / k, pivot = Offset.Zero) { drawLayer(layer) } }
+        return margin to k
+    }
+
+    /**
+     * Szkło launchera Luma. Pełne: warstwa optyki ma po lewej ostrą kopię sceny pod panelem (z zapasem
+     * [OpticsMargin]), a obok zmrożoną (σ jak w launcherze, w skali warstwy rozmycia); shader OPTICS liczy
+     * z nich szkło i zwraca przezroczystość poza konturem. Proste (lub zanim scena jest gotowa): zmrożona
+     * scena, pigment i krawędź 1,35 dp, jak `simpleGlass` launchera.
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun ContentDrawScope.drawLiquid(surface: LiquidSurface) {
+        val glass = surface.glass
+        val coverage = glass.coverage(surface.strength, surface.dark)
+        val part = surface.region?.invoke(size)
+        val frame = part?.bounds ?: Rect(Offset.Zero, size)
+        if (frame.isEmpty) return
+        val outline = if (part == null) shape.createOutline(size, layoutDirection, this) else null
+        val cap = frame.minDimension / 2f
+        val radii = if (part != null) CornerRadii.all(cap) else cornerRadii(shape, size, layoutDirection, this)
+            ?: CornerRadii.all(
+                when (outline) {
+                    is Outline.Rounded -> outline.roundRect.topLeftCornerRadius.x
+                    is Outline.Generic -> size.minDimension * .268f
+                    else -> 0f
+                }.coerceIn(0f, cap),
+            )
+        val source = backdrop
+        val layer = blurLayer
+        val shift = shiftLayer
+        val ready = source != null && layer != null && shift != null && source.recorded &&
+            source.positionInRoot.isSpecified && position.isSpecified
+        val sigma = if (ready) frostSigma(source.layer.size.width, source.layer.size.height) else 0f
+        val path = outline?.toPath() ?: Path().apply {
+            addRoundRect(
+                RoundRect(
+                    frame,
+                    CornerRadius(radii.topLeft), CornerRadius(radii.topRight),
+                    CornerRadius(radii.bottomRight), CornerRadius(radii.bottomLeft),
+                ),
+            )
         }
+        if (glass.simple || !ready) {
+            if (ready && part == null) {
+                val (margin, k) = prepareBlur(source, layer, shift, sigma, 1f, 0f)
+                clipPath(path) {
+                    translate(-margin, -margin) { scale(1f / k, 1f / k, pivot = Offset.Zero) { drawLayer(layer) } }
+                }
+            }
+            drawPath(path, (if (surface.dark) Color(0xFF171825) else Color(0xFFFAFBFF)).copy(alpha = coverage))
+            clipPath(path) { drawPath(path, SimpleRim, style = Stroke(1.35.dp.toPx())) }
+            return
+        }
+        val m = ceil(OpticsMargin.toPx())
+        val (mb, k) = prepareBlur(source, layer, shift, sigma, 1f, m)
+        val optics = opticsLayer ?: currentValueOf(LocalGraphicsContext).createGraphicsLayer().also { opticsLayer = it }
+        val wc = size.width + 2 * m
+        val hc = size.height + 2 * m
+        val fw = wc * k
+        val fh = hc * k
+        val ox = ceil(wc) + 2f
+        val record = OpticsRecord(IntSize(ceil(ox + fw).toInt(), ceil(max(hc, fh)).toInt()), m, mb, k)
+        if (opticsRecordedFor != record) {
+            optics.record(record.size) {
+                clipRect(0f, 0f, wc, hc) { translate(m - mb, m - mb) { drawLayer(shift) } }
+                clipRect(ox, 0f, ox + fw, fh) { translate(ox + (m - mb) * k, (m - mb) * k) { drawLayer(layer) } }
+            }
+            opticsRecordedFor = record
+        }
+        val lift = surface.motion?.lift?.coerceIn(0f, 1f) ?: 0f
+        val touch = surface.motion?.focus
+        val focus = if (lift > 0f && touch != null && touch.isSpecified) touch else frame.center
+        val shoulder = min(frame.minDimension * .34f, density * 17f)
+        val o = Optics(
+            box = frame.translate(m, m),
+            radii = radii,
+            shoulder = shoulder,
+            depth = glass.refraction * shoulder * (.89f + .38f * lift),
+            density = density,
+            opacity = coverage,
+            dark = surface.dark,
+            haze = glass.blur * (1f - .46f * lift),
+            prism = glass.dispersion,
+            focus = focus + Offset(m, m),
+            lift = lift,
+            trail = part?.trail ?: 0f,
+            sharp = Rect(.5f, .5f, wc - .5f, hc - .5f),
+            frostOrigin = Offset(ox, 0f),
+            frostScale = k,
+            frostEnd = Offset(ox + fw - .5f, fh - .5f),
+        )
+        if (opticsEffectFor != o) {
+            optics.renderEffect = LiquidShaders.optics(o).asComposeRenderEffect()
+            opticsEffectFor = o
+        }
+        translate(-m, -m) { drawLayer(optics) }
     }
 
     private fun DrawScope.drawTopHighlight(clip: Path) {
@@ -266,9 +363,17 @@ private class GlassNode(
     }
 }
 
-private data class EffectKey(val sigma: Float, val saturation: Float, val scale: Float, val lens: LensKey?)
-
 private data class RecordKey(val source: Backdrop, val sourceSize: IntSize, val size: IntSize, val scale: Float, val margin: Float)
+
+private data class OpticsRecord(val size: IntSize, val margin: Float, val blurMargin: Float, val scale: Float)
+
+/** Zapas ostrej kopii wokół panelu: próbki przy krawędzi i rozszczepienie sięgają kilka dp na zewnątrz. */
+private val OpticsMargin = 8.dp
+
+/** Krawędź prostego szkła launchera: biel .54 → .06 → .31 po przekątnej. */
+private val SimpleRim = Brush.linearGradient(listOf(Color.White.copy(alpha = .54f), Color.White.copy(alpha = .06f), Color.White.copy(alpha = .31f)))
+
+private fun saturationFilter(saturation: Float) = ColorMatrixColorFilter(ColorMatrix().apply { setToSaturation(saturation) }.values)
 
 /**
  * Współczynnik próbkowania warstwy rozmycia: σ po zmniejszeniu ≥ 16 px (bez widocznych schodków przy

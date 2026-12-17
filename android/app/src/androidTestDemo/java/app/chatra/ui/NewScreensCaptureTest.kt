@@ -151,15 +151,37 @@ class NewScreensCaptureTest {
             runBlocking { store.update { it.copy(liquid = LiquidGlassPrefs(enabled = true)) } }
             screen("S09") {
                 compose.onNodeWithText("Przesuń soczewkę po wzorze", substring = true).performScrollTo()
-                shot("19_liquid_glass_paski")
-                compose.onNodeWithContentDescription("Wzór pod szkłem: paski").performSemanticsAction(SemanticsActions.OnClick)
+                shot("19_liquid_glass_tapeta")
+                val preview = compose.onNodeWithContentDescription("Podgląd szkła")
+                preview.performSemanticsAction(SemanticsActions.OnClick)
                 shot("20_liquid_glass_szachownica")
-                compose.onNodeWithContentDescription("Wzór pod szkłem: szachownica").performSemanticsAction(SemanticsActions.OnClick)
-                shot("21_liquid_glass_tapeta")
+                // Kropla w trakcie przeciągania: zegar wstrzymany, by uchwycić wlokącą się drugą kroplę.
+                compose.mainClock.autoAdvance = false
+                try {
+                    preview.performTouchInput { down(Offset(width * .2f, centerY)); moveBy(Offset(width * .55f, 0f), delayMillis = 16) }
+                    compose.mainClock.advanceTimeBy(96)
+                    Thread.sleep(800)
+                    save("21_liquid_glass_przeciaganie", requireNotNull(instrumentation.uiAutomation.takeScreenshot()) { "Brak zrzutu" })
+                    preview.performTouchInput { up() }
+                } finally { compose.mainClock.autoAdvance = true }
                 compose.onNodeWithContentDescription("Proste szkło").performScrollTo()
                 shot("22_liquid_glass_suwaki")
             }
-            screen("S02") { shot("23_liquid_glass_skrzynka") }
+            screen("S02") {
+                shot("23_liquid_glass_skrzynka")
+                // Palec na karcie listy (bez puszczenia): nacisk, rozciągnięcie i odblask pod palcem.
+                // Zegar wstrzymany i przesunięty o 320 ms: sprężyna nacisku dochodzi do końca przed długim
+                // przytrzymaniem (400 ms), więc nie otwiera się menu szybkich działań.
+                val row = compose.onNodeWithText("Ola Nowak", substring = true)
+                compose.mainClock.autoAdvance = false
+                try {
+                    row.performTouchInput { down(center) }
+                    compose.mainClock.advanceTimeBy(320)
+                    Thread.sleep(800)
+                    save("25_liquid_glass_nacisk", requireNotNull(instrumentation.uiAutomation.takeScreenshot()) { "Brak zrzutu" })
+                    row.performTouchInput { cancel() }
+                } finally { compose.mainClock.autoAdvance = true }
+            }
             screen("S03") { shot("24_liquid_glass_rozmowa") }
         } finally { runBlocking { store.update { original } } }
     }

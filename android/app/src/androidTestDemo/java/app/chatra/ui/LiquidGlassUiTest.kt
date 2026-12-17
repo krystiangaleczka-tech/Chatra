@@ -2,6 +2,7 @@ package app.chatra.ui
 
 import android.app.KeyguardManager
 import android.content.Intent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -40,19 +41,30 @@ class LiquidGlassUiTest {
                 compose.onNodeWithContentDescription("Liquid Glass (test)").performScrollTo().assertIsOff().performClick()
                 compose.waitUntil(5_000) { liquid().enabled }
                 compose.onNodeWithContentDescription("Krycie szkła").performScrollTo().assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "36%"))
-                compose.onNodeWithContentDescription("Soczewka szkła. Przeciągnij, by przesunąć.").assertExists()
+                val preview = compose.onNodeWithContentDescription("Podgląd szkła").performScrollTo()
+                preview.assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Tapeta z liniami"))
+                preview.performClick()
+                preview.assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Szachownica"))
+                preview.performTouchInput { swipeRight(centerLeft.x, centerRight.x, 400) }
                 compose.onNodeWithContentDescription("Załamanie światła").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(50f) }
                 compose.waitUntil(5_000) { liquid().refraction == .5f }
-                compose.onNodeWithContentDescription("Proste szkło").performScrollTo().performClick()
-                compose.waitUntil(5_000) { liquid().simple }
-                compose.onNodeWithContentDescription("Załamanie światła").assertIsNotEnabled()
                 compose.onNodeWithText("Przywróć ustawienia szkła").performScrollTo().performClick()
                 compose.waitUntil(5_000) { liquid().refraction == LiquidGlassPrefs().refraction }
+                compose.onNodeWithContentDescription("Proste szkło").performScrollTo().performClick()
+                compose.waitUntil(5_000) { liquid().simple }
+                // Jak w launcherze: proste szkło chowa załamanie, rozmycie, rozszczepienie i ich reset.
+                compose.onNodeWithContentDescription("Załamanie światła").assertDoesNotExist()
+                compose.onNodeWithText("Przywróć ustawienia szkła").assertDoesNotExist()
+                compose.onNodeWithContentDescription("Krycie szkła").assertExists()
                 compose.runOnIdle { assertEquals(LiquidGlassPrefs(enabled = true, simple = true), liquid()) }
             }
             if (!liquidGlassSupported()) return
             runBlocking { store.update { it.copy(liquid = LiquidGlassPrefs(enabled = true)) } }
-            launch("S02") { compose.onNodeWithText("Mama", substring = true).assertExists() }
+            launch("S02") {
+                // Nacisk na szkło (bez puszczenia, więc bez kliknięcia) uruchamia sprężyny i odblask pod palcem.
+                compose.onNodeWithText("Mama", substring = true).assertExists().performTouchInput { down(center); moveBy(Offset(6f, 0f)); cancel() }
+                compose.waitForIdle()
+            }
             launch("S03") { compose.onNodeWithContentDescription("Szczegóły rozmowy").assertExists() }
         } finally { runBlocking { store.update { original } } }
     }

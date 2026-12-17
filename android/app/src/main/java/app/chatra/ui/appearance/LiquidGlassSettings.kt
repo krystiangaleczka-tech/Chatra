@@ -1,29 +1,27 @@
 package app.chatra.ui.appearance
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -35,54 +33,58 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.chatra.core.designsystem.background.Backgrounds
+import app.chatra.core.designsystem.background.CssBackground
+import app.chatra.core.designsystem.background.drawCssBackground
 import app.chatra.core.designsystem.component.ChatraSwitch
 import app.chatra.core.designsystem.component.GlassStyles
-import app.chatra.core.designsystem.component.GlassSurface
 import app.chatra.core.designsystem.component.LocalReduceTransparency
-import app.chatra.core.designsystem.component.Shadows
 import app.chatra.core.designsystem.component.pressable
+import app.chatra.core.designsystem.glass.GlassMotion
+import app.chatra.core.designsystem.glass.LensRegion
 import app.chatra.core.designsystem.glass.LiquidGlass
-import app.chatra.core.designsystem.glass.LocalLiquidGlass
+import app.chatra.core.designsystem.glass.LiquidSurface
 import app.chatra.core.designsystem.glass.backdropSource
+import app.chatra.core.designsystem.glass.glass
 import app.chatra.core.designsystem.glass.liquidGlassSupported
 import app.chatra.core.designsystem.glass.rememberBackdrop
 import app.chatra.core.designsystem.icon.ChatraIcons
 import app.chatra.core.designsystem.theme.ChatraColors
 import app.chatra.core.designsystem.theme.LocalAppearanceTokens
 import app.chatra.core.designsystem.theme.chatraText
-import app.chatra.core.designsystem.theme.cssBorder
 import app.chatra.core.model.LiquidGlassPrefs
 import app.chatra.ui.common.GlassGroup
 import app.chatra.ui.common.GlassRow
 import app.chatra.ui.common.drawTopLine
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Karta testowego „Liquid Glass”: przełącznik, podgląd z przesuwaną soczewką nad wzorem i suwaki.
- * Suwak zmienia podgląd na bieżąco, a całą aplikację dopiero po puszczeniu (jeden zapis zamiast
- * zapisu i przebudowy wszystkich paneli w każdej klatce przeciągania).
+ * Karta testowego „Liquid Glass”: przełącznik, a pod nim ustawienia materiału jak `MaterialSettings` launchera
+ * Luma — podgląd z kroplą szkła, krycie, a w pełnym szkle także załamanie, rozmycie, rozszczepienie i powrót
+ * do ustawień; na końcu „Proste szkło”. Suwak zmienia podgląd na bieżąco, a całą aplikację dopiero po
+ * puszczeniu (jeden zapis zamiast zapisu i przebudowy wszystkich paneli w każdej klatce przeciągania).
  */
 @Composable
 internal fun LiquidGlassCard(prefs: LiquidGlassPrefs, onChange: ((LiquidGlassPrefs) -> LiquidGlassPrefs) -> Unit) {
@@ -103,27 +105,29 @@ internal fun LiquidGlassCard(prefs: LiquidGlassPrefs, onChange: ((LiquidGlassPre
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = chatraText(13f, lineHeight = 17f, color = ChatraColors.ErrorText),
                 )
-                LiquidGlassPreview(draft.toGlass())
+                SampleLens(draft.toGlass(), LocalAppearanceTokens.current.dark)
                 BasicText(
                     "Przesuń soczewkę po wzorze. Dotknij tła, by przełączyć na szachownicę lub tapetę.",
                     style = chatraText(13f, lineHeight = 17f, color = ChatraColors.TextSecondary),
                 )
             }
             GlassSlider("Krycie szkła", draft.opacity, true, { draft = draft.copy(opacity = it) }) { v -> onChange { it.copy(opacity = v) } }
-            GlassSlider("Załamanie światła", draft.refraction, !draft.simple, { draft = draft.copy(refraction = it) }) { v -> onChange { it.copy(refraction = v) } }
-            GlassSlider("Rozmycie szkła", draft.blur, true, { draft = draft.copy(blur = it) }) { v -> onChange { it.copy(blur = v) } }
-            GlassSlider("Rozszczepienie barw", draft.dispersion, !draft.simple, { draft = draft.copy(dispersion = it) }) { v -> onChange { it.copy(dispersion = v) } }
-            Box(Modifier.fillMaxWidth().drawTopLine(ChatraColors.Ink06).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                val pill = RoundedCornerShape(22.dp)
-                Box(
-                    Modifier.heightIn(min = 44.dp).clip(pill).background(Color(0xFF1B1F2A))
-                        .semantics { role = Role.Button }.pressable({ onChange { it.resetSliders() } })
-                        .padding(horizontal = 20.dp),
-                    contentAlignment = Alignment.Center,
-                ) { BasicText("Przywróć ustawienia szkła", style = chatraText(15f, 600, color = Color.White)) }
+            if (!draft.simple) {
+                GlassSlider("Załamanie światła", draft.refraction, true, { draft = draft.copy(refraction = it) }) { v -> onChange { it.copy(refraction = v) } }
+                GlassSlider("Rozmycie szkła", draft.blur, true, { draft = draft.copy(blur = it) }) { v -> onChange { it.copy(blur = v) } }
+                GlassSlider("Rozszczepienie barw", draft.dispersion, draft.refraction > 0f, { draft = draft.copy(dispersion = it) }) { v -> onChange { it.copy(dispersion = v) } }
+                Box(Modifier.fillMaxWidth().drawTopLine(ChatraColors.Ink06).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    val pill = RoundedCornerShape(22.dp)
+                    Box(
+                        Modifier.heightIn(min = 44.dp).clip(pill).background(Color(0xFF1B1F2A))
+                            .semantics { role = Role.Button }.pressable({ onChange { it.resetSliders() } })
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { BasicText("Przywróć ustawienia szkła", style = chatraText(15f, 600, color = Color.White)) }
+                }
             }
             GlassRow(
-                "Proste szkło", ChatraIcons.Sliders, Color(0xFF5B6275), summary = "Bez załamania światła i rozszczepienia barw",
+                "Proste szkło", ChatraIcons.Sliders, Color(0xFF5B6275), summary = "Bez załamania światła i ruchomych refleksów",
                 trailing = { ChatraSwitch(draft.simple, { on -> onChange { it.copy(simple = on) } }, "Proste szkło") },
             )
         }
@@ -132,92 +136,88 @@ internal fun LiquidGlassCard(prefs: LiquidGlassPrefs, onChange: ((LiquidGlassPre
 
 private fun LiquidGlassPrefs.toGlass() = LiquidGlass(opacity, refraction, blur, dispersion, simple)
 
-private val Patterns = listOf("paski", "szachownica", "tapeta")
-
-/** Wzór pod soczewką: paski, szachownica albo kolorowa tapeta; soczewkę można przeciągać. */
+/**
+ * Podgląd jak `SampleLens` launchera Luma: pasek 100 dp z lokalną teksturą 760 × 208 (szachownica albo
+ * obrócona tapeta Chatry z liniami kalibracyjnymi pod kątem −21°) i okrągła kropla szkła o sile .015.
+ * Przeciąganie w poziomie przesuwa kroplę (z wlokącą się drugą kroplą), po puszczeniu wraca na środek;
+ * stuknięcie zmienia teksturę.
+ */
 @Composable
-private fun LiquidGlassPreview(glass: LiquidGlass) {
+private fun SampleLens(glass: LiquidGlass, dark: Boolean) {
+    val tokens = LocalAppearanceTokens.current
+    val wallpaper = if (tokens.dark || tokens.contrast || tokens.composition != "Glass") CssBackground(tokens.background, emptyList()) else Backgrounds.Main
     val backdrop = rememberBackdrop()
-    var pattern by rememberSaveable { mutableIntStateOf(0) }
-    var lens by remember { mutableStateOf(Offset.Unspecified) }
+    var grid by rememberSaveable { mutableStateOf(false) }
+    var position by remember { mutableFloatStateOf(.5f) }
+    var pressed by remember { mutableStateOf(false) }
+    val settling = animateFloatAsState(position, if (pressed) snap() else spring(.67f, 295f), label = "Próba szkła")
+    val following = animateFloatAsState(position, spring(.84f, 135f), label = "Ślad soczewki")
+    val pressure = animateFloatAsState(
+        if (pressed && !glass.simple) 1f else 0f,
+        if (glass.simple) snap() else spring(.68f, 520f),
+        label = "Nacisk na szkło",
+    )
+    val surface = remember(glass, dark) {
+        val motion = object : GlassMotion {
+            override val lift: Float get() = pressure.value
+            override val focus: Offset get() = Offset.Unspecified
+        }
+        LiquidSurface(glass, .015f, dark, motion) { size ->
+            val diameter = min(size.height * .79f, size.width * .31f)
+            val run = size.width - diameter - size.height * .28f
+            val x = size.height * .14f + run * settling.value.coerceIn(0f, 1f)
+            val y = (size.height - diameter) / 2f
+            val delta = if (glass.simple) 0f else (following.value - settling.value) * run
+            // Odstęp scalania to ćwierć średnicy: krople dzielą jeden mostek do ok. 1,13 średnicy.
+            LensRegion(Rect(x, y, x + diameter, y + diameter), delta.coerceIn(-diameter * 1.3f, diameter * 1.3f))
+        }
+    }
     val shape = RoundedCornerShape(22.dp)
-    val lensWidth = 168.dp
-    val lensHeight = 84.dp
-    BoxWithConstraints(Modifier.fillMaxWidth().height(184.dp).clip(shape).border(cssBorder(), ChatraColors.ink(.1f), shape)) {
-        val density = LocalDensity.current
-        val maxX = with(density) { (maxWidth - lensWidth).toPx() }.coerceAtLeast(0f)
-        val maxY = with(density) { (maxHeight - lensHeight).toPx() }.coerceAtLeast(0f)
-        val position = if (lens.isSpecified) Offset(lens.x.coerceIn(0f, maxX), lens.y.coerceIn(0f, maxY)) else Offset(maxX / 2f, maxY / 2f)
-        val current by rememberUpdatedState(position)
-        Canvas(
-            Modifier.fillMaxSize().backdropSource(backdrop)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = "Wzór pod szkłem: ${Patterns[pattern]}"
-                    onClick("Zmień wzór") { pattern = (pattern + 1) % Patterns.size; true }
+    Box(
+        Modifier.fillMaxWidth().height(100.dp).clip(shape)
+            .semantics {
+                contentDescription = "Podgląd szkła"
+                stateDescription = if (grid) "Szachownica" else "Tapeta z liniami"
+            }
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Zmień tło podglądu") { grid = !grid }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { pressed = true },
+                    onDragCancel = { pressed = false; position = .5f },
+                    onDragEnd = { pressed = false; position = .5f },
+                ) { change, _ ->
+                    change.consume()
+                    position = ((change.position.x / size.width - .17f) / .66f).coerceIn(0f, 1f)
                 }
-                .pointerInput(Unit) { detectTapGestures { pattern = (pattern + 1) % Patterns.size } },
-        ) {
-            when (pattern) {
-                0 -> drawStripes()
-                1 -> drawChecker()
-                else -> drawWallpaper()
+            },
+    ) {
+        Canvas(Modifier.matchParentSize().backdropSource(backdrop)) { drawSample(grid, wallpaper) }
+        Box(Modifier.matchParentSize().glass(backdrop, shape, GlassStyles.Control, liquid = surface))
+    }
+}
+
+/** Tekstura podglądu launchera (760 × 208) rozciągnięta na pasek, jak obraz z ContentScale.FillBounds. */
+private fun DrawScope.drawSample(grid: Boolean, wallpaper: CssBackground) {
+    scale(size.width / 760f, size.height / 208f, pivot = Offset.Zero) {
+        if (grid) {
+            for (row in 0..6) for (col in 0..23) {
+                drawRect(if ((row + col) % 2 == 0) Color(0xFF273354) else Color(0xFFF0F3FF), Offset(32f * col, 32f * row), Size(32f, 32f))
+            }
+        } else {
+            translate(760f, 0f) { rotate(90f, pivot = Offset.Zero) { drawCssBackground(wallpaper, Size(208f, 760f)) } }
+            // Linie kalibracyjne należą do tła podglądu, nie do soczewki.
+            rotate(-21f, pivot = Offset(380f, 104f)) {
+                for (i in -8..8) {
+                    val major = i % 3 == 0
+                    val x = 380f + i * 46f
+                    drawLine(
+                        if (major) Color(0xD3394776) else Color(0xD9FFFFFF),
+                        Offset(x, -180f), Offset(x, 390f),
+                        strokeWidth = if (major) 13f else 4f,
+                    )
+                }
             }
         }
-        CompositionLocalProvider(LocalLiquidGlass provides glass) {
-            GlassSurface(
-                GlassStyles.Control, RoundedCornerShape(42.dp),
-                Modifier.offset { IntOffset(position.x.roundToInt(), position.y.roundToInt()) }.size(lensWidth, lensHeight)
-                    .semantics { contentDescription = "Soczewka szkła. Przeciągnij, by przesunąć." }
-                    .pointerInput(maxX, maxY) {
-                        detectDragGestures { change, drag ->
-                            change.consume()
-                            val next = current + drag
-                            lens = Offset(next.x.coerceIn(0f, maxX), next.y.coerceIn(0f, maxY))
-                        }
-                    },
-                shadows = listOf(Shadows.Control),
-                backdrop = backdrop,
-            )
-        }
-    }
-}
-
-private fun DrawScope.drawStripes() {
-    val stripe = 14.dp.toPx()
-    drawRect(Color.White)
-    var x = 0f
-    while (x < size.width) {
-        drawRect(Color(0xFF1B1F2A), Offset(x, 0f), Size(stripe, size.height))
-        x += stripe * 2
-    }
-}
-
-private fun DrawScope.drawChecker() {
-    val cell = 20.dp.toPx()
-    drawRect(Color.White)
-    var row = 0
-    var y = 0f
-    while (y < size.height) {
-        var x = if (row % 2 == 0) 0f else cell
-        while (x < size.width) {
-            drawRect(Color(0xFF2F7BEA), Offset(x, y), Size(cell, cell))
-            x += cell * 2
-        }
-        y += cell
-        row++
-    }
-}
-
-private fun DrawScope.drawWallpaper() {
-    drawRect(Brush.linearGradient(listOf(Color(0xFF9CC3FF), Color(0xFFFFC2AE)), Offset.Zero, Offset(size.width, size.height)))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFE0457B), Color.Transparent), Offset(size.width * .2f, size.height * .3f), size.minDimension * .5f), size.minDimension * .5f, Offset(size.width * .2f, size.height * .3f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF5B3FD9), Color.Transparent), Offset(size.width * .75f, size.height * .75f), size.minDimension * .55f), size.minDimension * .55f, Offset(size.width * .75f, size.height * .75f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD25A), Color.Transparent), Offset(size.width * .85f, size.height * .15f), size.minDimension * .35f), size.minDimension * .35f, Offset(size.width * .85f, size.height * .15f))
-    val line = 3.dp.toPx()
-    for (i in 1..5) {
-        val y = size.height * i / 6f
-        drawLine(Color.White.copy(alpha = .7f), Offset(size.width * .08f, y), Offset(size.width * (.5f + .08f * i), y), line)
     }
 }
 

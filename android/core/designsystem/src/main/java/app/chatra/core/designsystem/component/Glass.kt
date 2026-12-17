@@ -1,5 +1,8 @@
 package app.chatra.core.designsystem.component
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
@@ -8,13 +11,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -23,13 +40,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.chatra.core.designsystem.glass.Backdrop
+import app.chatra.core.designsystem.glass.GlassMotion
 import app.chatra.core.designsystem.glass.GlassStyle
+import app.chatra.core.designsystem.glass.LiquidSurface
 import app.chatra.core.designsystem.glass.LocalLiquidGlass
 import app.chatra.core.designsystem.glass.glass
+import app.chatra.core.designsystem.glass.liquidGlassSupported
 import app.chatra.core.designsystem.icon.ChatraIcon
 import app.chatra.core.designsystem.icon.Icon
 import app.chatra.core.designsystem.theme.ChatraColors
 import app.chatra.core.designsystem.theme.LocalAppearanceTokens
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 /** Scena tła ekranu, którą próbkują panele (ustawiana przez [app.chatra.core.designsystem.component.ChatraScreen]). */
 val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
@@ -102,12 +130,132 @@ fun GlassSurface(
         border = tokens.primary.copy(alpha = if (tokens.contrast) .65f else .18f),
         topHighlight = tokens.primary.copy(alpha = .08f),
     ) else style
+    val matte = LocalReduceTransparency.current || tokens.matte
+    val glass = LocalLiquidGlass.current?.takeIf { !matte && liquidGlassSupported() }
+    // Szkło launchera reaguje na dotyk poza arkuszami (tam `interactive = depth < 10.dp`); proste szkło nie.
+    val moving = glass != null && !glass.simple && style != GlassStyles.Sheet
+    val glint = remember { Glint() }
+    val liquid = glass?.let { LiquidSurface(it, style.liquidStrength(), tokens.dark, glint.takeIf { moving }) }
     Box(
         modifier
+            .then(if (moving) Modifier.glint(glint) else Modifier)
             .cssShadow(shape, *shadows.toTypedArray())
-            .glass(backdrop, shape, resolved, matte = LocalReduceTransparency.current || tokens.matte, liquid = LocalLiquidGlass.current),
+            .glass(backdrop, shape, resolved, matte = matte, liquid = liquid),
         contentAlignment = contentAlignment,
         content = content,
+    )
+}
+
+/**
+ * Siła pigmentu Liquid Glass dla stylu, według odpowiedników w launcherze Luma: arkusz .84, karty .38,
+ * kontrolki i pola .25, tor segmentów .2. Dymki i karta decyzji .45, bo niosą dłuższy tekst.
+ */
+private fun GlassStyle.liquidStrength(): Float = when (this) {
+    GlassStyles.Sheet -> .84f
+    GlassStyles.Card, GlassStyles.HdCard, GlassStyles.SimChip -> .38f
+    GlassStyles.Bubble, GlassStyles.Decision -> .45f
+    GlassStyles.Segment -> .2f
+    else -> .25f
+}
+
+private val PressSpring = spring<Float>(dampingRatio = .68f, stiffness = 520f)
+private val ImpulseSpring = spring<Offset>(dampingRatio = .73f, stiffness = 360f)
+
+/**
+ * Bierny obserwator dotyku (także myszy i rysika) jak `Glint` w launcherze Luma: gesty należą do kontrolki.
+ * Nacisk i bezwładność są sprężynami czytanymi przy rysowaniu, więc ruch nie przebudowuje kompozycji.
+ */
+@Stable
+private class Glint : GlassMotion {
+    private val pressure = Animatable(0f)
+    private val impulse = Animatable(Offset.Zero, Offset.VectorConverter)
+    private var target by mutableFloatStateOf(0f)
+    private var inertia by mutableStateOf(Offset.Zero)
+    private var point by mutableStateOf(Offset.Zero)
+
+    override val lift: Float get() = pressure.value.coerceIn(0f, 1f)
+    override val focus: Offset get() = point
+
+    fun stretch(width: Float, height: Float, density: Float) = stretch(width, height, density, point, impulse.value, pressure.value)
+
+    suspend fun animate() = coroutineScope {
+        launch { snapshotFlow { target }.collectLatest { pressure.animateTo(it, PressSpring) } }
+        launch { snapshotFlow { if (target > 0f) inertia else Offset.Zero }.collectLatest { impulse.animateTo(it, ImpulseSpring) } }
+    }
+
+    suspend fun reset() {
+        target = 0f
+        pressure.snapTo(0f)
+        impulse.snapTo(Offset.Zero)
+    }
+
+    suspend fun observe(scope: PointerInputScope) {
+        scope.awaitPointerEventScope {
+            var last = 0L
+            var previous = Offset.Zero
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.singleOrNull()
+                if (
+                    change == null ||
+                    event.type == PointerEventType.Exit ||
+                    event.type == PointerEventType.Release ||
+                    (!change.pressed && change.type == PointerType.Touch)
+                ) {
+                    target = 0f
+                    last = 0L
+                    previous = Offset.Zero
+                    continue
+                }
+                val next = Offset(change.position.x.coerceIn(0f, size.width.toFloat()), change.position.y.coerceIn(0f, size.height.toFloat()))
+                val dt = change.uptimeMillis - last
+                val speed = if (dt in 1..96) (next - point) * (16f / dt) else Offset.Zero
+                val acceleration = speed - previous
+                val push = (speed + acceleration * .38f) / (density * 23f)
+                inertia = Offset(push.x.coerceIn(-1f, 1f), push.y.coerceIn(-1f, 1f))
+                last = change.uptimeMillis
+                previous = speed
+                point = next
+                target = if (change.pressed) 1f else .38f
+            }
+        }
+    }
+}
+
+/** Nacisk i rozciągnięcie szkła pod palcem; układ i obszar dotyku zostają na miejscu. */
+private fun Modifier.glint(glint: Glint): Modifier =
+    pointerInput(glint) {
+        try {
+            coroutineScope {
+                launch { glint.animate() }
+                glint.observe(this@pointerInput)
+            }
+        } finally {
+            withContext(NonCancellable) { glint.reset() }
+        }
+    }.graphicsLayer {
+        val deformation = glint.stretch(size.width, size.height, density)
+        scaleX = deformation.scaleX
+        scaleY = deformation.scaleY
+        translationX = deformation.x
+        translationY = deformation.y
+    }
+
+private data class Stretch(val scaleX: Float, val scaleY: Float, val x: Float, val y: Float)
+
+/** Deformacja launchera Luma: wzdłuż ruchu szkło się wydłuża, w poprzek zwęża, i przesuwa ku palcowi. */
+private fun stretch(width: Float, height: Float, density: Float, point: Offset, impulse: Offset, pressure: Float): Stretch {
+    val dx = (2f * point.x / max(width, 1f) - 1f).coerceIn(-1f, 1f)
+    val dy = (2f * point.y / max(height, 1f) - 1f).coerceIn(-1f, 1f)
+    val x = abs(dx) * .45f + abs(impulse.x) * .55f
+    val y = abs(dy) * .45f + abs(impulse.y) * .55f
+    val lift = pressure.coerceIn(-.12f, 1.14f)
+    val base = min(1f, 112f * density / max(width, height).coerceAtLeast(1f)) * lift
+    return Stretch(
+        1f + base * (.045f + x * .077f - y * .052f),
+        1f + base * (.045f + y * .077f - x * .052f),
+        (dx * 2.7f + impulse.x * 1.65f) * density * lift,
+        (dy * 2.7f + impulse.y * 1.65f) * density * lift,
     )
 }
 
