@@ -195,7 +195,10 @@ class NewScreensCaptureTest {
     private fun shot(name: String, settle: Long = 1_200) {
         compose.waitForIdle()
         Thread.sleep(settle)
-        save(name, requireNotNull(instrumentation.uiAutomation.takeScreenshot()) { "Brak zrzutu $name" })
+        // Zajęty emulator potrafi zwrócić null z takeScreenshot(); kolejna próba zwykle się udaje.
+        var bitmap: Bitmap? = null
+        repeat(5) { if (bitmap == null) bitmap = instrumentation.uiAutomation.takeScreenshot() ?: null.also { Thread.sleep(1_000) } }
+        save(name, requireNotNull(bitmap) { "Brak zrzutu $name" })
     }
 
     private fun save(name: String, bitmap: Bitmap) {

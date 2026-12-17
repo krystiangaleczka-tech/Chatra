@@ -159,8 +159,9 @@ internal object CardShaders {
 /**
  * GlassFilter biblioteki: `feDisplacementMap` (P(x + s·(R − ½), y + s·(B − ½))) osobno dla kanałów R, G i B,
  * każdy wycięty macierzą kolorów i złożony trybem „screen”. Maska krawędzi biblioteki ma alfę 1 w całej ramce
- * (mapa JPEG jest nieprzezroczysta), więc przesunięty obraz pokrywa całe szkło. Poza ramką źródło jest
- * przezroczyste, jak w przeglądarce. Pominięty jest tylko końcowy `feGaussianBlur` o σ 0,3 px.
+ * (mapa JPEG jest nieprzezroczysta), więc przesunięty obraz pokrywa całe szkło. Próbka spoza ramki to jej
+ * lustrzane odbicie przy krawędzi, jak w Chromium (tło `backdrop-filter` z krawędziami lustrzanymi; sprawdzone
+ * renderem filtra biblioteki w Chromium). Pominięty jest tylko końcowy `feGaussianBlur` o σ 0,3 px.
  */
 private const val CARD = """
     uniform shader content;
@@ -170,8 +171,8 @@ private const val CARD = """
     uniform float3 scales;
 
     half4 at(float2 q) {
-        if (q.x < 0.0 || q.y < 0.0 || q.x > size.x || q.y > size.y) return half4(0.0);
-        return content.eval(q);
+        float2 m = size - abs(size - abs(q));
+        return content.eval(clamp(m, float2(0.5), size - 0.5));
     }
 
     half4 main(float2 p) {
