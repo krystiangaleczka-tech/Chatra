@@ -330,8 +330,7 @@ private class LensSourceNode(
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        val position = coordinates.positionInRoot()
-        if (scene.positionInRoot != position) scene.positionInRoot = position
+        scene.moveTo(coordinates.positionInRoot())
     }
 
     override fun ContentDrawScope.draw() {

@@ -150,7 +150,16 @@ class NewScreensCaptureTest {
         val original = store.value.value
         try {
             runBlocking { store.update { it.copy(liquid = LiquidGlassPrefs(enabled = true)) } }
-            screen("S02") { shot("23_liquid_glass_skrzynka", settle = 4_000) }
+            screen("S02") {
+                shot("23_liquid_glass_skrzynka", settle = 4_000)
+                // Po przejściu między ekranami szkło ma stać dokładnie tak, jak po wejściu wprost (24 i 23):
+                // scena przestawia panele sama, bez ich przerysowania w każdej klatce przejścia.
+                compose.onAllNodesWithText("Ola Nowak").onFirst().performClick()
+                compose.waitUntil(10_000) { compose.onAllNodesWithText("Jasne, wyślę w oryginale.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+                shot("34_liquid_glass_rozmowa_po_przejsciu", settle = 4_000)
+                compose.onNodeWithContentDescription("Wróć do rozmów").performClick()
+                shot("35_liquid_glass_skrzynka_po_powrocie", settle = 4_000)
+            }
             screen("S03") {
                 // Rozmowa, karta SIM i szkic wczytują się po pierwszej klatce, jak w s05.
                 compose.waitUntil(10_000) {

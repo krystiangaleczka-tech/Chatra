@@ -93,7 +93,9 @@ fun ChatraScreen(
     // które je próbkuje. Jest statyczne, więc HWUI rasteryzuje je raz do tekstury, a ekran i szkło ją kopiują.
     val cacheScene = resolvedBackground.layers.isNotEmpty() || photo != null || silk != null
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().backdropSource(page)) {
+        // Własna warstwa sceny `page` z tego samego powodu co tło niżej: nagrywa się od nowa tylko po zmianie
+        // własnej treści, a nie przy przerysowaniu paneli obok (nagłówek, pasek), które ją próbkują.
+        Box(Modifier.fillMaxSize().graphicsLayer().backdropSource(page)) {
             // Własna warstwa: przerysowanie rodzica (np. treści bez warstwy) tylko odwołuje się do gotowego tła,
             // zamiast nagrywać je od nowa. Bez tego każde takie przerysowanie unieważniało teksturę tła i wspólną
             // zmrożoną kopię szkła (pełnoekranowe rozmycie).

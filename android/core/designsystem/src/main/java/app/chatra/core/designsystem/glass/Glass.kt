@@ -143,6 +143,17 @@ private class GlassNode(
     private var opticsRecordedFor: Any? = null
     private var opticsEffectFor: Any? = null
 
+    /** Scena, za którą panel podąża ([Backdrop.followers]); przesunięcie sceny przestawia tylko warstwy. */
+    private var followed: Backdrop? = null
+    private val follow: () -> Unit = { if (isAttached && !matte && !shiftScene()) invalidateDraw() }
+
+    private fun track(source: Backdrop?) {
+        if (followed === source) return
+        followed?.followers?.remove(follow)
+        source?.followers?.add(follow)
+        followed = source
+    }
+
     /** Wycinek wspólnej zmrożonej sceny ([Frost]) przesuwany jak [shiftLayer]; skala 0, gdy panel liczy własną. */
     private var frostShift: GraphicsLayer? = null
     private var frostScale = 0f
@@ -155,6 +166,7 @@ private class GlassNode(
     }
 
     override fun onDetach() {
+        track(null)
         val graphics = currentValueOf(LocalGraphicsContext)
         opticsLayer?.let(graphics::releaseGraphicsLayer)
         frostShift?.let(graphics::releaseGraphicsLayer)
@@ -198,6 +210,7 @@ private class GlassNode(
     }
 
     override fun ContentDrawScope.draw() {
+        track(if (matte) null else backdrop)
         val surface = liquid
         if (surface != null && !matte && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             drawLiquid(surface)
@@ -210,7 +223,7 @@ private class GlassNode(
         val layer = blurLayer
         val shift = shiftLayer
         if (!matte && source != null && layer != null && shift != null && source.recorded &&
-            source.positionInRoot.isSpecified && position.isSpecified
+            source.placed && position.isSpecified
         ) {
             drawBackdrop(source, layer, shift, path)
         }
@@ -339,7 +352,7 @@ private class GlassNode(
         val layer = blurLayer
         val shift = shiftLayer
         val ready = source != null && layer != null && shift != null && source.recorded &&
-            source.positionInRoot.isSpecified && position.isSpecified
+            source.placed && position.isSpecified
         val card = surface.card
         if (card != null && !glass.simple && part == null && ready) {
             drawCard(card, source, layer, shift)

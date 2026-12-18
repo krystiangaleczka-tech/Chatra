@@ -124,7 +124,8 @@ internal class Hatch(private val left: List<Boolean>, done: Boolean) {
         val surface = remember(glass, dark, spec.tint) {
             LiquidSurface(glass, GlassStyles.Control.liquidStrength(spec.tint), dark, tint = spec.tint) { drop(i) }
         }
-        Box(Modifier.matchParentSize().glass(backdrop, RectangleShape, GlassStyles.Control, liquid = surface))
+        // Kropla zmienia się w każdej klatce; własna warstwa nie przerysowuje przy tym paska i sceny pod nim.
+        Box(Modifier.matchParentSize().graphicsLayer().glass(backdrop, RectangleShape, GlassStyles.Control, liquid = surface))
         Box(
             Modifier
                 .offset {

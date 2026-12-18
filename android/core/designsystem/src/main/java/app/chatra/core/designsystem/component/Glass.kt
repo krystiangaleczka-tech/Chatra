@@ -145,6 +145,9 @@ fun GlassSurface(
         modifier
             .then(if (moving) Modifier.glint(glint) else Modifier)
             .cssShadow(shape, *shadows.toTypedArray())
+            // Własna warstwa panelu: jego przerysowanie (nacisk, kropla) nie nagrywa od nowa ekranu pod nim,
+            // a z nim sceny, którą próbkują inne panele (każdy liczyłby wtedy rozmycie od nowa).
+            .graphicsLayer()
             .glass(backdrop, shape, resolved, matte = matte, liquid = liquid),
         contentAlignment = contentAlignment,
         content = content,

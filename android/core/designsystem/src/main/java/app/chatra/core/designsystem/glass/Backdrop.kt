@@ -31,8 +31,26 @@ import androidx.compose.ui.unit.IntSize
  */
 @Stable
 class Backdrop internal constructor(internal val layer: GraphicsLayer) {
-    internal var positionInRoot by mutableStateOf(Offset.Unspecified)
+    /**
+     * Położenie sceny. Zwykła zmienna, nie stan: czytana w rysowaniu panelu przerysowywałaby wszystkie panele
+     * w każdej klatce przejścia między ekranami (ekran jedzie razem ze sceną). Gdy scena się przesuwa,
+     * [moveTo] przestawia tylko przesunięcia warstw w panelach ([followers]).
+     */
+    internal var positionInRoot = Offset.Unspecified
+        private set
+    /** Scena ma już położenie; jedyny stan położenia, jaki obserwuje rysowanie panelu (zmienia się raz). */
+    internal var placed by mutableStateOf(false)
+        private set
     internal var recorded by mutableStateOf(false)
+    /** Panele próbkujące scenę: wywoływane po jej przesunięciu. */
+    internal val followers = LinkedHashSet<() -> Unit>()
+
+    internal fun moveTo(position: Offset) {
+        if (positionInRoot == position) return
+        positionInRoot = position
+        if (!placed) placed = true
+        if (followers.isNotEmpty()) followers.toTypedArray().forEach { it() }
+    }
     /** Scena stoi w miejscu (tło): szkło bierze zmrożoną kopię ze wspólnych [frosts] zamiast liczyć własną. */
     internal var still = false
     /** Zmrożone kopie całej sceny według σ (px), liczone raz i współdzielone przez wszystkie panele. */
@@ -83,8 +101,7 @@ private class BackdropSourceNode(var backdrop: Backdrop, var cache: Boolean) :
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        val position = coordinates.positionInRoot()
-        if (backdrop.positionInRoot != position) backdrop.positionInRoot = position
+        backdrop.moveTo(coordinates.positionInRoot())
     }
 
     override fun ContentDrawScope.draw() {
